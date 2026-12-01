@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class CustomBottomNav extends StatelessWidget {
   final int selectedIndex;
@@ -10,32 +11,19 @@ class CustomBottomNav extends StatelessWidget {
     required this.onItemSelected,
   });
 
-  // Dark theme colors
-  static const Color darkNavy = Color(0xFF101D35);
-  static const Color darkSelectedBg = Color(0xFFD9B8FF);
-  static const Color darkPurple = Color(0xFF702BFF);
-  static const Color darkInactive = Color(0xFFB9C9E8);
-
-  // Light theme colors
-  static const Color lightBackground = Colors.white;
-  static const Color lightSelectedBg = Color(0xFFEDE3FF);
-  static const Color lightPurple = Color(0xFF702BFF);
-  static const Color lightInactive = Color(0xFF8993A8);
-
-  static const Color borderColor = Color(0xFF6550A5);
-
-  // 7 Navigation Icons
+  // 8 Navigation Icons
   static const List<IconData> icons = [
-    Icons.home_rounded, // 0 Dashboard
-    Icons.bar_chart_rounded, // 1 Income
-    Icons.remove_circle_outline_rounded, // 2 Expense
-    Icons.insert_chart_outlined_rounded, // 3 Reports NEW
-    Icons.receipt_long_rounded, // 4 Bills
-    Icons.track_changes_rounded, // 5 Goals
-    Icons.verified_user_outlined, // 6 Warranty
+    Icons.home_rounded,
+    Icons.bar_chart_rounded,
+    Icons.remove_circle_outline_rounded,
+    Icons.insert_chart_outlined_rounded,
+    Icons.receipt_long_rounded,
+    Icons.track_changes_rounded,
+    Icons.verified_user_outlined,
+    Icons.person_outline_rounded,
   ];
 
-  // 7 Navigation Labels
+  // 8 Navigation Labels
   static const List<String> labels = [
     'Dashboard',
     'Income',
@@ -44,19 +32,26 @@ class CustomBottomNav extends StatelessWidget {
     'Bills',
     'Goals',
     'Warranty',
+    'Profile',
   ];
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final Color navColor = isDark ? darkNavy : lightBackground;
+    final Color navColor = isDark ? const Color(0xFF193526) : Colors.white;
 
-    final Color selectedBg = isDark ? darkSelectedBg : lightSelectedBg;
+    final Color selectedBg =
+        isDark ? const Color(0xFF28563A) : const Color(0xFFE5F3E9);
 
-    final Color activeColor = isDark ? darkPurple : lightPurple;
+    final Color activeColor =
+        isDark ? const Color(0xFF81C995) : AppColors.primary;
 
-    final Color inactiveColor = isDark ? darkInactive : lightInactive;
+    final Color inactiveColor =
+        isDark ? const Color(0xFFB5C8B9) : const Color(0xFF89968D);
+
+    final Color borderColor =
+        isDark ? const Color(0xFF345440) : AppColors.border;
 
     return SafeArea(
       child: Container(
@@ -69,7 +64,7 @@ class CustomBottomNav extends StatelessWidget {
           color: navColor,
           borderRadius: BorderRadius.circular(50),
           border: Border.all(
-            color: isDark ? borderColor : const Color(0xFFE0D5F5),
+            color: borderColor,
             width: 1.2,
           ),
           boxShadow: [
@@ -129,7 +124,7 @@ class CustomBottomNav extends StatelessWidget {
                         height: 4,
                         width: isSelected ? 30 : 0,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFB52CFA),
+                          color: AppColors.primary,
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),

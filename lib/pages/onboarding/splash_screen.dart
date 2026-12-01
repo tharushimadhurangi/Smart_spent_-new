@@ -1,9 +1,7 @@
-import 'dart:async';
-import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../widget/smartspend_logo.dart';
+import 'package:flutter/material.dart';
 import 'onboarding_page.dart';
+import 'custom_s_logo_painter.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,132 +10,235 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
-  Timer? _timer;
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  late Animation<double> _sFade;
+  late Animation<double> _martFade;
+  late Animation<double> _pendFade;
+
+  late Animation<Offset> _sSlide;
+  late Animation<Offset> _martSlide;
+  late Animation<Offset> _pendSlide;
+
+  static const green = Color(0xFF087A3D);
 
   @override
   void initState() {
     super.initState();
 
-    _timer = Timer(const Duration(seconds: 3), () {
-      if (!mounted) return;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    );
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const OnboardingPage(),
-        ),
-      );
-    });
+    // S animation
+    _sFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.35, curve: Curves.easeIn),
+    );
+
+    _sSlide = Tween<Offset>(
+      begin: const Offset(0, 0.4),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.35, curve: Curves.easeOutBack),
+      ),
+    );
+
+    // mart animation
+    _martFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.30, 0.65, curve: Curves.easeIn),
+    );
+
+    _martSlide = Tween<Offset>(
+      begin: const Offset(0.5, 0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.30, 0.65, curve: Curves.easeOutBack),
+      ),
+    );
+
+    // pend animation
+    _pendFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.60, 0.95, curve: Curves.easeIn),
+    );
+
+    _pendSlide = Tween<Offset>(
+      begin: const Offset(0.5, 0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.60, 0.95, curve: Curves.easeOutBack),
+      ),
+    );
+
+    _controller.forward();
+
+    navigateToOnboarding();
+  }
+
+  Future<void> navigateToOnboarding() async {
+    await Future.delayed(const Duration(seconds: 5));
+
+    if (!mounted) return;
+
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (_, animation, secondaryAnimation) =>
+            const OnboardingPage(),
+        transitionsBuilder: (_, animation, secondaryAnimation, child) {
+          return FadeTransition(
+            opacity: animation,
+            child: child,
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 700),
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          // Top purple decoration
-          Positioned(
-            top: -100,
-            right: -100,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.primary,
-                    AppColors.secondary,
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // Bottom purple decoration
-          Positioned(
-            bottom: -120,
-            left: -80,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.primary.withValues(alpha: 0.4),
-              ),
-            ),
-          ),
-
-          // Main content
-          Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // SmartSpend Logo
-                const SmartSpendLogo(
-                  size: 110,
-                ),
-
-                const SizedBox(height: 20),
-
-                // App name
-                const Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: 'Smart',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 38,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      TextSpan(
-                        text: 'Spend',
-                        style: TextStyle(
-                          color: AppColors.secondary,
-                          fontSize: 38,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                // Tagline
-                const Text(
-                  'Manage • Save • Optimize',
-                  style: TextStyle(
-                    color: AppColors.mutedText,
-                    fontSize: 16,
-                  ),
-                ),
-
-                const SizedBox(height: 65),
-
-                // Loading indicator
-                const SizedBox(
-                  width: 35,
-                  height: 35,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: AppColors.primary,
-                  ),
-                ),
+      body: SizedBox.expand(
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFFB8F0CC),
+                Color(0xFFD8F7E3),
+                Color(0xFFE8FAEE),
+                Color(0xFFB9EFD0),
               ],
             ),
           ),
-        ],
+          child: Stack(
+            children: [
+              // Background glow
+              Positioned(
+                top: -100,
+                left: -100,
+                child: _glow(300),
+              ),
+              Positioned(
+                bottom: -100,
+                right: -100,
+                child: _glow(350),
+              ),
+
+              // Animated SmartSpend logo
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 25,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // S animation
+                        FadeTransition(
+                          opacity: _sFade,
+                          child: SlideTransition(
+                            position: _sSlide,
+                            child: CustomPaint(
+                              size: const Size(145, 165),
+                              painter: CustomSLogoPainter(
+                                color: green,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 5),
+
+                        // Text animations
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // mart animation
+                            FadeTransition(
+                              opacity: _martFade,
+                              child: SlideTransition(
+                                position: _martSlide,
+                                child: const Text(
+                                  'mart',
+                                  style: TextStyle(
+                                    fontSize: 57,
+                                    height: 0.95,
+                                    fontWeight: FontWeight.w900,
+                                    color: green,
+                                    letterSpacing: -2.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // pend animation
+                            FadeTransition(
+                              opacity: _pendFade,
+                              child: SlideTransition(
+                                position: _pendSlide,
+                                child: const Text(
+                                  'pend',
+                                  style: TextStyle(
+                                    fontSize: 57,
+                                    height: 0.95,
+                                    fontWeight: FontWeight.w900,
+                                    color: green,
+                                    letterSpacing: -2.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _glow(double size) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            Color(0x4436B66D),
+            Color(0x2236B66D),
+            Colors.transparent,
+          ],
+        ),
       ),
     );
   }

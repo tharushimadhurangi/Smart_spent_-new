@@ -5,8 +5,9 @@ import 'theme/app_theme.dart';
 import 'tabs/dashboard_tab.dart';
 import 'tabs/incomes_tab.dart';
 import 'tabs/expenses_tab.dart';
-import 'wideget/custom_bottom_nav.dart';
 import 'tabs/reports_tab.dart';
+import 'wideget/custom_bottom_nav.dart';
+import 'profile_tab.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -60,6 +61,7 @@ class _HomePageState extends State<HomePage> {
         title: 'Warranty',
         icon: Icons.verified_outlined,
       ),
+      const ProfileTab(),
     ];
   }
 
@@ -74,15 +76,19 @@ class _HomePageState extends State<HomePage> {
     try {
       await FirebaseAuth.instance.signOut();
 
-      // AuthGate automatically displays LoginPage.
+      if (!mounted) return;
+
+      // Navigate to Login after logout.
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/',
+        (route) => false,
+      );
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Logout failed. Please try again.',
-          ),
+          content: Text('Logout failed. Please try again.'),
         ),
       );
     } finally {
@@ -100,7 +106,6 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -135,7 +140,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
 
-            // Existing Pages
+            // Pages
             Expanded(
               child: IndexedStack(
                 index: selectedIndex,
@@ -146,7 +151,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
 
-      // Existing Bottom Navigation
+      // Bottom Navigation
       bottomNavigationBar: CustomBottomNav(
         selectedIndex: selectedIndex,
         onItemSelected: (index) {
@@ -184,9 +189,7 @@ class PlaceholderTab extends StatelessWidget {
               height: 85,
               width: 85,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(
-                  alpha: 0.12,
-                ),
+                color: AppColors.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(
