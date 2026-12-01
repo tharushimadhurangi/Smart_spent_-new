@@ -8,6 +8,7 @@ import 'tabs/expenses_tab.dart';
 import 'tabs/reports_tab.dart';
 import 'wideget/custom_bottom_nav.dart';
 import 'profile_tab.dart';
+import '../tabs/bills_tab.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
