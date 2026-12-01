@@ -572,12 +572,18 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
                                 ),
                               ),
                               validator: (v) {
-                                if (v == null || v.trim().isEmpty)
+                                if (v == null || v.trim().isEmpty) {
                                   return 'Please enter amount';
+                                }
+
                                 final val = double.tryParse(
-                                    v.trim().replaceAll(',', ''));
-                                if (val == null || val <= 0)
+                                  v.trim().replaceAll(',', ''),
+                                );
+
+                                if (val == null || val <= 0) {
                                   return 'Enter a valid amount';
+                                }
+
                                 return null;
                               },
                             ),
