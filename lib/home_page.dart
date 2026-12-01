@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'theme/app_theme.dart';
+
 import 'tabs/dashboard_tab.dart';
 import 'tabs/incomes_tab.dart';
 import 'tabs/expenses_tab.dart';
 import 'tabs/reports_tab.dart';
+import 'tabs/bills_tab.dart';
+
 import 'wideget/custom_bottom_nav.dart';
 import 'profile_tab.dart';
-import '../tabs/bills_tab.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -19,54 +21,98 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int selectedIndex = 0;
+
   bool isLoggingOut = false;
 
   late final List<Widget> pages;
+
+  static const List<String> pageNames = [
+    'Dashboard',
+    'Income',
+    'Expenses',
+    'Reports',
+    'Bills',
+    'Goals',
+    'Warranty',
+    'Profile',
+  ];
 
   @override
   void initState() {
     super.initState();
 
+    debugPrint('Updated HomePage initialized');
+
     pages = [
+      // Index 0 - Dashboard
       DashboardTab(
-        onNavigateTab: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
+        onNavigateTab: navigateToTab,
       ),
+
+      // Index 1 - Income
       IncomesTab(
-        onNavigateBack: () {
-          setState(() {
-            selectedIndex = 0;
-          });
-        },
+        onNavigateBack: () => navigateToTab(0),
       ),
+
+      // Index 2 - Expenses
       ExpensesTab(
-        onNavigateBack: () {
-          setState(() {
-            selectedIndex = 0;
-          });
-        },
+        onNavigateBack: () => navigateToTab(0),
       ),
+
+      // Index 3 - Reports
       const ReportsTab(),
-      const PlaceholderTab(
-        title: 'Bills',
-        icon: Icons.receipt_long_rounded,
-      ),
+
+      // Index 4 - Bills
+      const BillsTab(),
+
+      // Index 5 - Goals
       const PlaceholderTab(
         title: 'Goals',
         icon: Icons.flag_outlined,
       ),
+
+      // Index 6 - Warranty
       const PlaceholderTab(
         title: 'Warranty',
         icon: Icons.verified_outlined,
       ),
+
+      // Index 7 - Profile
       const ProfileTab(),
     ];
+
+    debugPrint('Total pages: ${pages.length}');
   }
 
-  // Firebase Logout Function
+  // =====================================
+  // NAVIGATION FUNCTION
+  // =====================================
+
+  void navigateToTab(int index) {
+    debugPrint('HomePage received index: $index');
+
+    if (index < 0 || index >= pages.length) {
+      debugPrint('Invalid navigation index: $index');
+      return;
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      selectedIndex = index;
+    });
+
+    debugPrint('Opening page: ${pageNames[index]}');
+
+    if (index == 4) {
+      debugPrint('BillsTab selected successfully');
+    }
+  }
+
+  // =====================================
+  // FIREBASE LOGOUT
+  // =====================================
+
   Future<void> logout() async {
     if (isLoggingOut) return;
 
@@ -79,17 +125,20 @@ class _HomePageState extends State<HomePage> {
 
       if (!mounted) return;
 
-      // Navigate to Login after logout.
       Navigator.of(context).pushNamedAndRemoveUntil(
         '/',
         (route) => false,
       );
     } catch (e) {
+      debugPrint('Logout error: $e');
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Logout failed. Please try again.'),
+          content: Text(
+            'Logout failed. Please try again.',
+          ),
         ),
       );
     } finally {
@@ -101,17 +150,25 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  // =====================================
+  // MAIN UI
+  // =====================================
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
+
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // Logout Button Header
+            // =========================
+            // HEADER
+            // =========================
+
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: 16,
@@ -126,6 +183,7 @@ class _HomePageState extends State<HomePage> {
                       width: 24,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
+                        color: Color(0xFF65AD42),
                       ),
                     )
                   else
@@ -141,7 +199,10 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
 
-            // Pages
+            // =========================
+            // DISPLAY SELECTED PAGE
+            // =========================
+
             Expanded(
               child: IndexedStack(
                 index: selectedIndex,
@@ -152,20 +213,26 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
 
-      // Bottom Navigation
+      // =================================
+      // BOTTOM NAVIGATION
+      // =================================
+
       bottomNavigationBar: CustomBottomNav(
         selectedIndex: selectedIndex,
         onItemSelected: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
+          debugPrint('Bottom navigation clicked: $index');
+
+          navigateToTab(index);
         },
       ),
     );
   }
 }
 
-// Placeholder Pages
+// =====================================
+// PLACEHOLDER PAGES
+// =====================================
+
 class PlaceholderTab extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -190,7 +257,9 @@ class PlaceholderTab extends StatelessWidget {
               height: 85,
               width: 85,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.12),
+                color: AppColors.primary.withValues(
+                  alpha: 0.12,
+                ),
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(
