@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -25,7 +26,9 @@ class AppTheme {
 
   static void toggleTheme() {
     themeMode.value =
-        themeMode.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+        themeMode.value == ThemeMode.dark
+            ? ThemeMode.light
+            : ThemeMode.dark;
   }
 
   static const LinearGradient primaryGradient = LinearGradient(
@@ -39,9 +42,7 @@ class AppTheme {
 
   // NUNITO FONT - LIGHT THEME
   static TextTheme get lightTextTheme {
-    return GoogleFonts.nunitoTextTheme(
-      ThemeData.light().textTheme,
-    ).copyWith(
+    return ThemeData.light().textTheme.copyWith(
       headlineLarge: GoogleFonts.nunito(
         fontSize: 32,
         fontWeight: FontWeight.w900,
@@ -112,6 +113,7 @@ class AppTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.background,
       primaryColor: AppColors.primary,
+
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         secondary: AppColors.secondary,
@@ -120,7 +122,9 @@ class AppTheme {
         onPrimary: Colors.white,
         onSurface: AppColors.text,
       ),
+
       textTheme: lightTextTheme,
+
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: AppColors.text,
@@ -132,6 +136,7 @@ class AppTheme {
           color: AppColors.text,
         ),
       ),
+
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
@@ -140,6 +145,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.border),
         ),
       ),
+
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.input,
@@ -173,6 +179,7 @@ class AppTheme {
           ),
         ),
       ),
+
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -188,6 +195,7 @@ class AppTheme {
           ),
         ),
       ),
+
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
@@ -197,6 +205,7 @@ class AppTheme {
           ),
         ),
       ),
+
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
@@ -211,17 +220,21 @@ class AppTheme {
           ),
         ),
       ),
+
       navigationBarTheme: const NavigationBarThemeData(
         backgroundColor: Colors.white,
         indicatorColor: Color(0xFFE5F3E9),
       ),
+
       dividerTheme: const DividerThemeData(
         color: AppColors.border,
         thickness: 1,
       ),
+
       iconTheme: const IconThemeData(
         color: AppColors.mutedText,
       ),
+
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -244,51 +257,46 @@ class AppTheme {
     const darkMuted = Color(0xFFB5C8B9);
     const darkBorder = Color(0xFF345440);
 
-    final darkTextTheme = GoogleFonts.nunitoTextTheme(
-      ThemeData.dark().textTheme,
-    )
-        .apply(
-          bodyColor: darkText,
-          displayColor: darkText,
-        )
-        .copyWith(
-          headlineLarge: GoogleFonts.nunito(
-            fontSize: 32,
-            fontWeight: FontWeight.w900,
-            color: darkText,
-          ),
-          headlineMedium: GoogleFonts.nunito(
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            color: darkText,
-          ),
-          titleLarge: GoogleFonts.nunito(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: darkText,
-          ),
-          titleMedium: GoogleFonts.nunito(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: darkText,
-          ),
-          bodyLarge: GoogleFonts.nunito(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: darkText,
-          ),
-          bodyMedium: GoogleFonts.nunito(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: darkMuted,
-          ),
-        );
+    // Native Flutter TextTheme with Nunito styles
+    final darkTextTheme = ThemeData.dark().textTheme.copyWith(
+      headlineLarge: GoogleFonts.nunito(
+        fontSize: 32,
+        fontWeight: FontWeight.w900,
+        color: darkText,
+      ),
+      headlineMedium: GoogleFonts.nunito(
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        color: darkText,
+      ),
+      titleLarge: GoogleFonts.nunito(
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        color: darkText,
+      ),
+      titleMedium: GoogleFonts.nunito(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: darkText,
+      ),
+      bodyLarge: GoogleFonts.nunito(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: darkText,
+      ),
+      bodyMedium: GoogleFonts.nunito(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: darkMuted,
+      ),
+    );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: darkBackground,
       primaryColor: AppColors.primary,
+
       colorScheme: const ColorScheme.dark(
         primary: Color(0xFF39A96B),
         secondary: Color(0xFF81C995),
@@ -297,7 +305,9 @@ class AppTheme {
         onPrimary: Colors.white,
         onSurface: darkText,
       ),
+
       textTheme: darkTextTheme,
+
       appBarTheme: AppBarTheme(
         backgroundColor: darkBackground,
         foregroundColor: darkText,
@@ -308,6 +318,7 @@ class AppTheme {
           color: darkText,
         ),
       ),
+
       cardTheme: CardThemeData(
         color: darkCard,
         elevation: 0,
@@ -316,6 +327,7 @@ class AppTheme {
           side: const BorderSide(color: darkBorder),
         ),
       ),
+
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkCard,
@@ -344,6 +356,7 @@ class AppTheme {
           ),
         ),
       ),
+
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -358,10 +371,12 @@ class AppTheme {
           ),
         ),
       ),
+
       dividerTheme: const DividerThemeData(
         color: darkBorder,
         thickness: 1,
       ),
+
       iconTheme: const IconThemeData(
         color: darkMuted,
       ),

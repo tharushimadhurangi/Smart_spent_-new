@@ -1,7 +1,10 @@
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import '../auth/login_page.dart';
-import 'custom_s_logo_painter.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
@@ -10,8 +13,14 @@ class OnboardingPage extends StatefulWidget {
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
-class _OnboardingPageState extends State<OnboardingPage> {
+class _OnboardingPageState extends State<OnboardingPage>
+    with TickerProviderStateMixin {
   final PageController _controller = PageController();
+
+  late final AnimationController _entranceController;
+  late final AnimationController _floatController;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<Offset> _slideAnimation;
 
   int currentPage = 0;
   String? selectedGoal;
@@ -38,7 +47,67 @@ class _OnboardingPageState extends State<OnboardingPage> {
     {'icon': '🛍️', 'title': 'I spend too much without realizing it'},
   ];
 
-  // Move to the next onboarding page
+  @override
+  void initState() {
+    super.initState();
+
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    );
+
+    _fadeAnimation = CurvedAnimation(
+      parent: _entranceController,
+      curve: Curves.easeOut,
+    );
+
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.07),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+
+    _floatController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    )..repeat(reverse: true);
+
+    _entranceController.forward();
+  }
+
+  // Fade and slide animation
+  Widget _pageEntrance(Widget child) {
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: SlideTransition(
+        position: _slideAnimation,
+        child: child,
+      ),
+    );
+  }
+
+  // Floating animation
+  Widget _floatingAnimation(Widget child) {
+    return AnimatedBuilder(
+      animation: _floatController,
+      child: child,
+      builder: (context, child) {
+        final offsetY =
+            math.sin(_floatController.value * math.pi * 2) * 6;
+
+        return Transform.translate(
+          offset: Offset(0, offsetY),
+          child: child,
+        );
+      },
+    );
+  }
+
+  // Navigation
   void nextPage() {
     if (currentPage < 2) {
       _controller.nextPage(
@@ -50,7 +119,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
   }
 
-  // Move to the previous onboarding page
   void previousPage() {
     if (currentPage > 0) {
       _controller.previousPage(
@@ -60,7 +128,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
   }
 
-  // Navigate to login page
   void goToLogin() {
     Navigator.pushReplacement(
       context,
@@ -73,6 +140,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   void dispose() {
     _controller.dispose();
+    _entranceController.dispose();
+    _floatController.dispose();
     super.dispose();
   }
 
@@ -91,26 +160,34 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: (index) {
                   setState(() => currentPage = index);
+
+                  _entranceController
+                    ..reset()
+                    ..forward();
                 },
                 children: [
-                  _welcomeScreen(),
-                  _questionScreen(
-                    title: 'What’s your main financial\ngoal right now?',
-                    options: goals,
-                    selected: selectedGoal,
-                    onSelected: (value) {
-                      setState(() => selectedGoal = value);
-                    },
-                    illustration: _goalIllustration(),
+                  _pageEntrance(_welcomeScreen()),
+                  _pageEntrance(
+                    _questionScreen(
+                      title: 'What’s your main financial\ngoal right now?',
+                      options: goals,
+                      selected: selectedGoal,
+                      onSelected: (value) {
+                        setState(() => selectedGoal = value);
+                      },
+                      illustration: _goalIllustration(),
+                    ),
                   ),
-                  _questionScreen(
-                    title: 'What’s your biggest\nchallenge with money?',
-                    options: challenges,
-                    selected: selectedChallenge,
-                    onSelected: (value) {
-                      setState(() => selectedChallenge = value);
-                    },
-                    illustration: _challengeIllustration(),
+                  _pageEntrance(
+                    _questionScreen(
+                      title: 'What’s your biggest\nchallenge with money?',
+                      options: challenges,
+                      selected: selectedChallenge,
+                      onSelected: (value) {
+                        setState(() => selectedChallenge = value);
+                      },
+                      illustration: _challengeIllustration(),
+                    ),
                   ),
                 ],
               ),
@@ -122,10 +199,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
     );
   }
 
-  // Header with logo, back button and skip button
+  // Header with logo and Skip button
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+      padding: const EdgeInsets.fromLTRB(22, 42, 22, 12),
       child: Row(
         children: [
           if (currentPage == 0)
@@ -156,39 +233,39 @@ class _OnboardingPageState extends State<OnboardingPage> {
     );
   }
 
-  // SmartSpend logo: S + mart + pend
+  // SmartSpend logo - same font as Splash Screen
   Widget _logo() {
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        CustomPaint(
-          size: const Size(48, 54),
-          painter: CustomSLogoPainter(color: green),
+        Text(
+          'S',
+          style: GoogleFonts.lilitaOne(
+            fontSize: 55,
+            height: 0.9,
+            color: green,
+          ),
         ),
         const SizedBox(width: 2),
-        const Column(
+        Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'mart',
-              style: TextStyle(
-                color: green,
+              style: GoogleFonts.lilitaOne(
                 fontSize: 19,
-                height: 0.92,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.8,
+                height: 0.9,
+                color: green,
               ),
             ),
             Text(
               'pend',
-              style: TextStyle(
-                color: green,
+              style: GoogleFonts.lilitaOne(
                 fontSize: 19,
-                height: 0.92,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.8,
+                height: 0.9,
+                color: green,
               ),
             ),
           ],
@@ -236,11 +313,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
               children: [
                 SizedBox(
                   height: constraints.maxHeight * 0.34,
-                  child: _welcomeIllustration(),
+                  child: _floatingAnimation(_welcomeIllustration()),
                 ),
-
                 const SizedBox(height: 12),
-
                 const Text.rich(
                   TextSpan(
                     children: [
@@ -261,9 +336,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     color: Color(0xFF171C19),
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
                 const Text(
                   'Plan, track, save, and grow your money\nwith SmartSpend.',
                   textAlign: TextAlign.center,
@@ -274,7 +347,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     color: Color(0xFF52665A),
                   ),
                 ),
-
                 const SizedBox(height: 15),
               ],
             ),
@@ -304,7 +376,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ],
           ),
         ),
-
         Container(
           height: 225,
           width: 145,
@@ -335,7 +406,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ],
           ),
         ),
-
         Positioned(
           right: 10,
           top: 80,
@@ -348,13 +418,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ),
           ),
         ),
-
         Positioned(
           bottom: 15,
           right: 15,
           child: _moneyCoin(),
         ),
-
         Positioned(
           bottom: 20,
           left: 8,
@@ -380,7 +448,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             color: Color(0xFFDDF5E5),
           ),
         ),
-
         Container(
           width: 125,
           height: 150,
@@ -401,24 +468,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
             size: 85,
           ),
         ),
-
         Positioned(
           top: 5,
           child: _coin(),
         ),
-
         Positioned(
           bottom: 15,
           left: 35,
           child: _coin(),
         ),
-
         Positioned(
           bottom: 15,
           right: 35,
           child: _coin(),
         ),
-
         const Positioned(
           bottom: 20,
           right: 20,
@@ -428,7 +491,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             size: 85,
           ),
         ),
-
         const Positioned(
           top: 35,
           right: 25,
@@ -455,9 +517,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
             color: Color(0xFFDDF5E5),
           ),
         ),
-
         _coin(size: 105),
-
         Positioned(
           top: 35,
           child: Transform.rotate(
@@ -477,7 +537,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ),
           ),
         ),
-
         Positioned(
           bottom: 35,
           child: Transform.rotate(
@@ -497,7 +556,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ),
           ),
         ),
-
         const Positioned(
           left: 30,
           top: 75,
@@ -507,7 +565,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             size: 30,
           ),
         ),
-
         const Positioned(
           right: 30,
           bottom: 75,
@@ -546,11 +603,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     color: mint,
                     borderRadius: BorderRadius.circular(22),
                   ),
-                  child: illustration,
+                  child: _floatingAnimation(illustration),
                 ),
-
                 const SizedBox(height: 15),
-
                 Text(
                   title,
                   textAlign: TextAlign.center,
@@ -561,9 +616,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     color: Color(0xFF171C19),
                   ),
                 ),
-
                 const SizedBox(height: 17),
-
                 ...options.map((option) {
                   final value = option['title']!;
                   final isSelected = selected == value;
@@ -590,33 +643,35 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           width: isSelected ? 1.5 : 1,
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Text(
-                            option['icon']!,
-                            style: const TextStyle(fontSize: 22),
-                          ),
-
-                          const SizedBox(width: 12),
-
-                          Expanded(
-                            child: Text(
-                              value,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: textColor,
+                      child: AnimatedScale(
+                        scale: isSelected ? 1.015 : 1.0,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                        child: Row(
+                          children: [
+                            Text(
+                              option['icon']!,
+                              style: const TextStyle(fontSize: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                value,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: textColor,
+                                ),
                               ),
                             ),
-                          ),
-
-                          if (isSelected)
-                            const Icon(
-                              Icons.check_circle,
-                              color: green,
-                              size: 20,
-                            ),
-                        ],
+                            if (isSelected)
+                              const Icon(
+                                Icons.check_circle,
+                                color: green,
+                                size: 20,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );

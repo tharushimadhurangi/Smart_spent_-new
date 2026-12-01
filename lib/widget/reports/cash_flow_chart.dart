@@ -17,23 +17,22 @@ class CashFlowChart extends StatefulWidget {
 }
 
 class _CashFlowChartState extends State<CashFlowChart> {
+  String selectedPeriod = 'Week';
   int selectedIndex = -1;
 
-  final money = NumberFormat('#,##0.00');
+  static const green = Color(0xFF69B83B);
+  static const lightGreen = Color(0xFFCDE8BD);
 
-  static const incomeColor = Color(0xFFB9F568);
-  static const expenseColor = Color(0xFFF87171);
+  final money = NumberFormat('#,##0.00');
 
   bool get isDark => Theme.of(context).brightness == Brightness.dark;
 
   Color get cardColor => isDark ? const Color(0xFF202923) : Colors.white;
 
-  Color get textColor => isDark ? Colors.white : const Color(0xFF111713);
+  Color get textColor => isDark ? Colors.white : const Color(0xFF243329);
 
-  Color get green => isDark ? incomeColor : const Color(0xFF568C32);
-
-  Color get secondaryColor =>
-      isDark ? const Color(0xFFA0ADA3) : const Color(0xFF778078);
+  Color get mutedColor =>
+      isDark ? const Color(0xFFA5B4A7) : const Color(0xFF899487);
 
   @override
   void didUpdateWidget(covariant CashFlowChart oldWidget) {
@@ -48,48 +47,69 @@ class _CashFlowChartState extends State<CashFlowChart> {
   Widget build(BuildContext context) {
     final report = widget.report;
 
-    final days = DateUtils.getDaysInMonth(
-      report.month.year,
-      report.month.month,
-    );
+    final daily = report.dailyTotals('expense');
 
-    final weekCount = (days / 7).ceil();
+    final List<double> values;
+    final List<String> labels;
 
-    final incomes = List<double>.filled(weekCount, 0);
-    final expenses = List<double>.filled(weekCount, 0);
+    if (selectedPeriod == 'Week') {
+      values = List<double>.filled(7, 0.0);
 
-    // Calculate weekly income and expenses
+      labels = [
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+        'Sat',
+        'Sun',
+      ];
 
-    for (final item in report.transactions) {
-      if (item.date.year != report.month.year ||
-          item.date.month != report.month.month) {
-        continue;
+      for (final item in report.transactions) {
+        if (item.isExpense &&
+            item.date.year == report.month.year &&
+            item.date.month == report.month.month) {
+          values[item.date.weekday - 1] += item.amount;
+        }
       }
+    } else if (selectedPeriod == 'Month') {
+      final weekCount = (daily.length / 7).ceil();
 
-      final index = (item.date.day - 1) ~/ 7;
+      values = List<double>.filled(weekCount, 0.0);
 
-      if (item.isIncome) {
-        incomes[index] += item.amount.abs();
-      } else if (item.isExpense) {
-        expenses[index] += item.amount.abs();
+      labels = List.generate(
+        weekCount,
+        (index) => 'W${index + 1}',
+      );
+
+      for (int i = 0; i < daily.length; i++) {
+        values[i ~/ 7] += daily[i];
       }
+    } else {
+      values = daily;
+
+      labels = List.generate(
+        daily.length,
+        (index) => '${index + 1}',
+      );
     }
 
-    // Calculate chart maximum value
+    double highest = 0.0;
 
-    double highest = 0;
-
-    for (final value in [...incomes, ...expenses]) {
+    for (final value in values) {
       if (value > highest) {
         highest = value;
       }
     }
 
-    final maxY = highest == 0 ? 1000.0 : highest * 1.25;
+    final maxY = highest == 0 ? 1000.0 : highest * 1.20;
 
-    final interval = maxY / 4;
+    final total = values.fold<double>(
+      0.0,
+      (total, value) => total + value,
+    );
 
-    final hasSelection = selectedIndex >= 0 && selectedIndex < weekCount;
+    final hasSelection = selectedIndex >= 0 && selectedIndex < values.length;
 
     return Container(
       width: double.infinity,
@@ -98,8 +118,17 @@ class _CashFlowChartState extends State<CashFlowChart> {
         color: cardColor,
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
-          color: Colors.grey.withValues(alpha: 0.10),
+          color: green.withValues(alpha: 0.10),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: 0.025,
+            ),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,100 +138,89 @@ class _CashFlowChartState extends State<CashFlowChart> {
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Cash flow',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: textColor,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      'Monthly income & expenses',
-                      style: TextStyle(
-                        color: secondaryColor,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'Spending insights',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: green.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.bar_chart_rounded,
-                  color: green,
-                  size: 26,
-                ),
+              Icon(
+                Icons.insights_rounded,
+                color: green,
+                size: 25,
               ),
             ],
           ),
+
+          const SizedBox(height: 20),
+
+          // Period selection
+
+          buildPeriodSelector(),
 
           const SizedBox(height: 24),
 
-          // Income and Expense summary
+          Text(
+            'Total expenses',
+            style: TextStyle(
+              color: mutedColor,
+              fontSize: 13,
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            'Rs. ${money.format(total)}',
+            style: TextStyle(
+              color: textColor,
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1,
+            ),
+          ),
+
+          const SizedBox(height: 10),
 
           Row(
             children: [
-              Expanded(
-                child: buildMetric(
-                  title: 'Income',
-                  amount: report.totalIncome,
-                  color: green,
-                  icon: Icons.south_west_rounded,
-                ),
+              const Icon(
+                Icons.bar_chart_rounded,
+                color: green,
+                size: 17,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: buildMetric(
-                  title: 'Expenses',
-                  amount: report.totalExpenses,
-                  color: expenseColor,
-                  icon: Icons.north_east_rounded,
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  selectedPeriod == 'Week'
+                      ? 'Spending by weekday'
+                      : selectedPeriod == 'Month'
+                          ? 'Weekly spending overview'
+                          : 'Daily spending overview',
+                  style: const TextStyle(
+                    color: green,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 25),
+          const SizedBox(height: 30),
 
-          // Chart legends
-
-          Row(
-            children: [
-              buildLegend('Income', green),
-              const SizedBox(width: 18),
-              buildLegend('Expenses', expenseColor),
-              const Spacer(),
-              Text(
-                'LKR',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: secondaryColor,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 25),
-
-          // Modern grouped bar chart
+          // Modern Bar Chart
 
           SizedBox(
-            height: 240,
+            height: 210,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final barWidth = ((constraints.maxWidth - 48) / weekCount / 3.5)
-                    .clamp(5.0, 18.0)
+                final barWidth = (constraints.maxWidth / values.length * 0.65)
+                    .clamp(3.0, 34.0)
                     .toDouble();
 
                 return BarChart(
@@ -217,21 +235,64 @@ class _CashFlowChartState extends State<CashFlowChart> {
                     ),
 
                     gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: interval,
-                      getDrawingHorizontalLine: (value) {
-                        return FlLine(
-                          color: Colors.grey.withValues(
-                            alpha: 0.18,
-                          ),
-                          strokeWidth: 1,
-                          dashArray: [5, 5],
-                        );
-                      },
+                      show: false,
                     ),
 
-                    // Touch interaction
+                    // Axis titles
+
+                    titlesData: FlTitlesData(
+                      topTitles: const AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: false,
+                        ),
+                      ),
+                      leftTitles: const AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: false,
+                        ),
+                      ),
+                      rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: false,
+                        ),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 32,
+                          interval: 1,
+                          getTitlesWidget: (value, meta) {
+                            final index = value.toInt();
+
+                            if (index < 0 || index >= labels.length) {
+                              return const SizedBox();
+                            }
+
+                            if (selectedPeriod == 'Day' &&
+                                index % 5 != 0 &&
+                                index != labels.length - 1) {
+                              return const SizedBox();
+                            }
+
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                top: 12,
+                              ),
+                              child: Text(
+                                labels[index],
+                                style: TextStyle(
+                                  color: mutedColor,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+
+                    // Interactive tooltips
 
                     barTouchData: BarTouchData(
                       enabled: true,
@@ -244,365 +305,132 @@ class _CashFlowChartState extends State<CashFlowChart> {
                         }
                       },
                       touchTooltipData: BarTouchTooltipData(
-                        getTooltipColor: (group) {
-                          return isDark
-                              ? const Color(0xFF354438)
-                              : const Color(0xFF26352B);
-                        },
+                        getTooltipColor: (_) => const Color(0xFF263D29),
+                        fitInsideHorizontally: true,
+                        fitInsideVertically: true,
                         getTooltipItem: (
                           group,
                           groupIndex,
                           rod,
                           rodIndex,
                         ) {
-                          final label = rodIndex == 0 ? 'Income' : 'Expenses';
-
                           return BarTooltipItem(
-                            '$label\n'
                             'Rs. ${money.format(rod.toY)}',
                             const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w600,
                             ),
                           );
                         },
                       ),
                     ),
 
-                    // Chart labels
-
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: false,
-                        ),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: false,
-                        ),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 42,
-                          interval: interval,
-                          getTitlesWidget: (value, meta) {
-                            return Text(
-                              NumberFormat.compact().format(value),
-                              style: TextStyle(
-                                color: secondaryColor,
-                                fontSize: 10,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 32,
-                          interval: 1,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-
-                            if (index < 0 || index >= weekCount) {
-                              return const SizedBox();
-                            }
-
-                            return Padding(
-                              padding: const EdgeInsets.only(
-                                top: 10,
-                              ),
-                              child: Text(
-                                'W${index + 1}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: selectedIndex == index
-                                      ? green
-                                      : secondaryColor,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-
-                    // Weekly bar groups
+                    // Rounded green bars
 
                     barGroups: List.generate(
-                      weekCount,
+                      values.length,
                       (index) {
-                        final selected =
-                            selectedIndex == index || selectedIndex == -1;
+                        final value = values[index];
+
+                        final isSelected = selectedIndex == index;
+
+                        final isHighest = value == highest && highest > 0;
+
+                        final color =
+                            isSelected || isHighest ? green : lightGreen;
 
                         return BarChartGroupData(
                           x: index,
-                          barsSpace: 5,
                           barRods: [
-                            createBar(
-                              value: incomes[index],
-                              color: green,
+                            BarChartRodData(
+                              toY: value,
                               width: barWidth,
-                              selected: selected,
-                            ),
-                            createBar(
-                              value: expenses[index],
-                              color: expenseColor,
-                              width: barWidth,
-                              selected: selected,
+                              borderRadius: BorderRadius.circular(10),
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [
+                                  color.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                  color,
+                                ],
+                              ),
+                              backDrawRodData: BackgroundBarChartRodData(
+                                show: true,
+                                toY: maxY,
+                                color: green.withValues(
+                                  alpha: 0.045,
+                                ),
+                              ),
                             ),
                           ],
                         );
                       },
                     ),
                   ),
-                  duration: const Duration(milliseconds: 450),
+                  duration: const Duration(
+                    milliseconds: 450,
+                  ),
                   curve: Curves.easeOutCubic,
                 );
               },
             ),
           ),
 
-          const SizedBox(height: 18),
-
-          // Week selection buttons
-
-          Row(
-            children: List.generate(
-              weekCount,
-              (index) {
-                final selected = selectedIndex == index;
-
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 3,
-                    ),
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          selectedIndex = selected ? -1 : index;
-                        });
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? green.withValues(alpha: 0.18)
-                              : Colors.grey.withValues(
-                                  alpha: 0.08,
-                                ),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: selected ? green : Colors.transparent,
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'W${index + 1}',
-                            style: TextStyle(
-                              color: selected ? green : secondaryColor,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ),
+          if (hasSelection) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: green.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    labels[selectedIndex],
+                    style: TextStyle(color: textColor),
+                  ),
+                  Text(
+                    'Rs. ${money.format(values[selectedIndex])}',
+                    style: const TextStyle(
+                      color: green,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-
-          // Selected week details
-
-          if (hasSelection) ...[
-            const SizedBox(height: 20),
-            buildSelectedWeek(
-              incomes[selectedIndex],
-              expenses[selectedIndex],
-              days,
+                ],
+              ),
             ),
           ],
 
           const SizedBox(height: 20),
 
           Divider(
-            color: Colors.grey.withValues(alpha: 0.15),
+            color: green.withValues(alpha: 0.12),
           ),
 
-          const SizedBox(height: 15),
+          const SizedBox(height: 16),
 
-          // Net cash flow
+          // Income and expenses summary
 
-          buildNetCashFlow(report.balance),
-        ],
-      ),
-    );
-  }
-
-  // Create modern gradient bars
-
-  BarChartRodData createBar({
-    required double value,
-    required Color color,
-    required double width,
-    required bool selected,
-  }) {
-    return BarChartRodData(
-      toY: value,
-      width: width,
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(6),
-      ),
-      gradient: LinearGradient(
-        begin: Alignment.bottomCenter,
-        end: Alignment.topCenter,
-        colors: [
-          color.withValues(
-            alpha: selected ? 0.45 : 0.15,
-          ),
-          color.withValues(
-            alpha: selected ? 1.0 : 0.35,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Income and Expense card
-
-  Widget buildMetric({
-    required String title,
-    required double amount,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                color: color,
-                size: 18,
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: secondaryColor,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              'Rs. ${money.format(amount)}',
-              style: TextStyle(
-                color: color,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Chart legend
-
-  Widget buildLegend(String title, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          title,
-          style: TextStyle(
-            color: secondaryColor,
-            fontSize: 11,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // Selected week details
-
-  Widget buildSelectedWeek(
-    double income,
-    double expense,
-    int days,
-  ) {
-    final startDay = selectedIndex * 7 + 1;
-
-    final endDay = ((selectedIndex + 1) * 7).clamp(1, days).toInt();
-
-    final month = DateFormat('MMM').format(widget.report.month);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: green.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$startDay - $endDay $month',
-            style: TextStyle(
-              color: secondaryColor,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
-                child: buildMetric(
+                child: buildSummary(
                   title: 'Income',
-                  amount: income,
-                  color: green,
+                  amount: report.totalIncome,
                   icon: Icons.south_west_rounded,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
-                child: buildMetric(
+                child: buildSummary(
                   title: 'Expenses',
-                  amount: expense,
-                  color: expenseColor,
+                  amount: report.totalExpenses,
                   icon: Icons.north_east_rounded,
                 ),
               ),
@@ -613,68 +441,105 @@ class _CashFlowChartState extends State<CashFlowChart> {
     );
   }
 
-  // Net cash flow card
+  // ========================================
+  // PERIOD SELECTOR
+  // ========================================
 
-  Widget buildNetCashFlow(double balance) {
-    final color = balance >= 0 ? green : expenseColor;
+  Widget buildPeriodSelector() {
+    final periods = ['Day', 'Week', 'Month'];
 
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(18),
+        color: green.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(30),
       ),
       child: Row(
+        children: periods.map((period) {
+          final isSelected = selectedPeriod == period;
+
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  selectedPeriod = period;
+                  selectedIndex = -1;
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected ? green : Colors.transparent,
+                  borderRadius: BorderRadius.circular(25),
+                ),
+                child: Center(
+                  child: Text(
+                    period,
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : mutedColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // ========================================
+  // SUMMARY CARD
+  // ========================================
+
+  Widget buildSummary({
+    required String title,
+    required double amount,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: green.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+              color: green.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
-              balance >= 0
-                  ? Icons.trending_up_rounded
-                  : Icons.trending_down_rounded,
-              color: color,
-              size: 25,
+              icon,
+              color: green,
+              size: 18,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Net cash flow',
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Income minus expenses',
-                  style: TextStyle(
-                    color: secondaryColor,
-                    fontSize: 10,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: TextStyle(
+              color: mutedColor,
+              fontSize: 12,
             ),
           ),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${balance >= 0 ? '+' : '-'}'
-                'Rs. ${money.format(balance.abs())}',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Rs. ${money.format(amount)}',
+              style: TextStyle(
+                color: textColor,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

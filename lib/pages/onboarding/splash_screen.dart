@@ -1,7 +1,8 @@
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import 'onboarding_page.dart';
-import 'custom_s_logo_painter.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -36,7 +37,11 @@ class _SplashScreenState extends State<SplashScreen>
     // S animation
     _sFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.0, 0.35, curve: Curves.easeIn),
+      curve: const Interval(
+        0.0,
+        0.35,
+        curve: Curves.easeIn,
+      ),
     );
 
     _sSlide = Tween<Offset>(
@@ -45,14 +50,22 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.0, 0.35, curve: Curves.easeOutBack),
+        curve: const Interval(
+          0.0,
+          0.35,
+          curve: Curves.easeOutBack,
+        ),
       ),
     );
 
     // mart animation
     _martFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.30, 0.65, curve: Curves.easeIn),
+      curve: const Interval(
+        0.30,
+        0.65,
+        curve: Curves.easeIn,
+      ),
     );
 
     _martSlide = Tween<Offset>(
@@ -61,14 +74,22 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.30, 0.65, curve: Curves.easeOutBack),
+        curve: const Interval(
+          0.30,
+          0.65,
+          curve: Curves.easeOutBack,
+        ),
       ),
     );
 
     // pend animation
     _pendFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.60, 0.95, curve: Curves.easeIn),
+      curve: const Interval(
+        0.60,
+        0.95,
+        curve: Curves.easeIn,
+      ),
     );
 
     _pendSlide = Tween<Offset>(
@@ -77,7 +98,11 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.60, 0.95, curve: Curves.easeOutBack),
+        curve: const Interval(
+          0.60,
+          0.95,
+          curve: Curves.easeOutBack,
+        ),
       ),
     );
 
@@ -86,6 +111,7 @@ class _SplashScreenState extends State<SplashScreen>
     navigateToOnboarding();
   }
 
+  // Navigate to Onboarding
   Future<void> navigateToOnboarding() async {
     await Future.delayed(const Duration(seconds: 5));
 
@@ -96,7 +122,12 @@ class _SplashScreenState extends State<SplashScreen>
       PageRouteBuilder(
         pageBuilder: (_, animation, secondaryAnimation) =>
             const OnboardingPage(),
-        transitionsBuilder: (_, animation, secondaryAnimation, child) {
+        transitionsBuilder: (
+          _,
+          animation,
+          secondaryAnimation,
+          child,
+        ) {
           return FadeTransition(
             opacity: animation,
             child: child,
@@ -138,13 +169,14 @@ class _SplashScreenState extends State<SplashScreen>
                 left: -100,
                 child: _glow(300),
               ),
+
               Positioned(
                 bottom: -100,
                 right: -100,
                 child: _glow(350),
               ),
 
-              // Animated SmartSpend logo
+              // Animated SmartSpend Logo
               Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -156,14 +188,16 @@ class _SplashScreenState extends State<SplashScreen>
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // S animation
+                        // Large S animation
                         FadeTransition(
                           opacity: _sFade,
                           child: SlideTransition(
                             position: _sSlide,
-                            child: CustomPaint(
-                              size: const Size(145, 165),
-                              painter: CustomSLogoPainter(
+                            child: Text(
+                              'S',
+                              style: GoogleFonts.lilitaOne(
+                                fontSize: 165,
+                                height: 0.9,
                                 color: green,
                               ),
                             ),
@@ -172,42 +206,39 @@ class _SplashScreenState extends State<SplashScreen>
 
                         const SizedBox(width: 5),
 
-                        // Text animations
+                        // mart and pend animations
                         Column(
                           mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
                           children: [
-                            // mart animation
+                            // mart
                             FadeTransition(
                               opacity: _martFade,
                               child: SlideTransition(
                                 position: _martSlide,
-                                child: const Text(
+                                child: Text(
                                   'mart',
-                                  style: TextStyle(
+                                  style: GoogleFonts.lilitaOne(
                                     fontSize: 57,
                                     height: 0.95,
-                                    fontWeight: FontWeight.w900,
                                     color: green,
-                                    letterSpacing: -2.5,
                                   ),
                                 ),
                               ),
                             ),
 
-                            // pend animation
+                            // pend
                             FadeTransition(
                               opacity: _pendFade,
                               child: SlideTransition(
                                 position: _pendSlide,
-                                child: const Text(
+                                child: Text(
                                   'pend',
-                                  style: TextStyle(
+                                  style: GoogleFonts.lilitaOne(
                                     fontSize: 57,
                                     height: 0.95,
-                                    fontWeight: FontWeight.w900,
                                     color: green,
-                                    letterSpacing: -2.5,
                                   ),
                                 ),
                               ),
@@ -226,6 +257,7 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
+  // Background glow effect
   Widget _glow(double size) {
     return Container(
       width: size,
