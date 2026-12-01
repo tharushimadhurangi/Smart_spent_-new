@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:smart_spent_new/models/transaction_model.dart';
 import 'package:smart_spent_new/models/category_model.dart';
+import 'package:smart_spent_new/models/transaction_model.dart';
 import 'package:smart_spent_new/providers/transaction_provider.dart';
+import 'package:smart_spent_new/services/transaction_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -12,25 +13,20 @@ void main() {
   });
 
   group('Transaction Calculation & Management Tests', () {
-    test('Calculates Total Income, Total Expense, and Available Balance correctly', () async {
-      final provider = TransactionProvider();
-      await Future.delayed(const Duration(milliseconds: 100));
+    test('Real user starts cleanly with zero balance and no dummy data',
+        () async {
+      final provider = TransactionProvider(listenToAuth: false);
+      await Future.delayed(const Duration(milliseconds: 50));
 
-      final calculatedIncome = provider.totalIncome;
-      final calculatedExpense = provider.totalExpenses;
-      final calculatedBalance = provider.availableBalance;
-
-      expect(calculatedBalance, equals(calculatedIncome - calculatedExpense));
-      expect(calculatedIncome, greaterThan(0));
-      expect(calculatedExpense, greaterThan(0));
+      expect(provider.transactions, isEmpty);
+      expect(provider.totalIncome, equals(0.0));
+      expect(provider.totalExpenses, equals(0.0));
+      expect(provider.availableBalance, equals(0.0));
     });
 
     test('Add Income increases Total Income and Available Balance', () async {
-      final provider = TransactionProvider();
-      await Future.delayed(const Duration(milliseconds: 100));
-
-      final initialIncome = provider.totalIncome;
-      final initialBalance = provider.availableBalance;
+      final provider = TransactionProvider(listenToAuth: false);
+      await Future.delayed(const Duration(milliseconds: 50));
 
       final newIncome = TransactionItem(
         id: 'test_inc_1',
@@ -43,17 +39,29 @@ void main() {
 
       await provider.addTransaction(newIncome);
 
-      expect(provider.totalIncome, equals(initialIncome + 15000.0));
-      expect(provider.availableBalance, equals(initialBalance + 15000.0));
-      expect(provider.incomeTransactions.any((t) => t.id == 'test_inc_1'), isTrue);
+      expect(provider.totalIncome, equals(15000.0));
+      expect(provider.availableBalance, equals(15000.0));
+      expect(
+        provider.incomeTransactions.any((t) => t.id == 'test_inc_1'),
+        isTrue,
+      );
     });
 
-    test('Add Expense increases Total Expense and decreases Available Balance', () async {
-      final provider = TransactionProvider();
-      await Future.delayed(const Duration(milliseconds: 100));
+    test('Add Expense increases Total Expense and decreases Available Balance',
+        () async {
+      final provider = TransactionProvider(listenToAuth: false);
+      await Future.delayed(const Duration(milliseconds: 50));
 
-      final initialExpense = provider.totalExpenses;
-      final initialBalance = provider.availableBalance;
+      await provider.addTransaction(
+        TransactionItem(
+          id: 'test_inc_base',
+          title: 'Salary',
+          amount: 50000.0,
+          type: TransactionType.income,
+          categoryId: 'salary',
+          date: DateTime.now(),
+        ),
+      );
 
       final newExpense = TransactionItem(
         id: 'test_exp_1',
@@ -66,16 +74,28 @@ void main() {
 
       await provider.addTransaction(newExpense);
 
-      expect(provider.totalExpenses, equals(initialExpense + 3500.0));
-      expect(provider.availableBalance, equals(initialBalance - 3500.0));
-      expect(provider.expenseTransactions.any((t) => t.id == 'test_exp_1'), isTrue);
+      expect(provider.totalExpenses, equals(3500.0));
+      expect(provider.availableBalance, equals(46500.0));
+      expect(
+        provider.expenseTransactions.any((t) => t.id == 'test_exp_1'),
+        isTrue,
+      );
     });
 
     test('Edit Transaction updates amount and title correctly', () async {
-      final provider = TransactionProvider();
-      await Future.delayed(const Duration(milliseconds: 100));
+      final provider = TransactionProvider(listenToAuth: false);
+      await Future.delayed(const Duration(milliseconds: 50));
 
-      final original = provider.transactions.first;
+      final original = TransactionItem(
+        id: 'test_edit_1',
+        title: 'Original Title',
+        amount: 1200.0,
+        type: TransactionType.expense,
+        categoryId: 'food',
+        date: DateTime.now(),
+      );
+      await provider.addTransaction(original);
+
       final updated = original.copyWith(
         title: 'Updated Title Test',
         amount: 9999.0,
@@ -83,22 +103,52 @@ void main() {
 
       await provider.updateTransaction(updated);
 
-      final fetched = provider.getById(original.id);
+      final fetched = provider.getById('test_edit_1');
       expect(fetched?.title, equals('Updated Title Test'));
       expect(fetched?.amount, equals(9999.0));
     });
 
     test('Delete Transaction removes item and updates calculations', () async {
-      final provider = TransactionProvider();
-      await Future.delayed(const Duration(milliseconds: 100));
+      final provider = TransactionProvider(listenToAuth: false);
+      await Future.delayed(const Duration(milliseconds: 50));
 
-      final itemToDelete = provider.transactions.first;
-      final initialCount = provider.transactions.length;
+      final itemToDelete = TransactionItem(
+        id: 'test_del_1',
+        title: 'Delete Me',
+        amount: 2500.0,
+        type: TransactionType.expense,
+        categoryId: 'bills',
+        date: DateTime.now(),
+      );
+      await provider.addTransaction(itemToDelete);
 
-      await provider.deleteTransaction(itemToDelete.id);
+      expect(provider.transactions.length, equals(1));
+      await provider.deleteTransaction('test_del_1');
 
-      expect(provider.transactions.length, equals(initialCount - 1));
-      expect(provider.getById(itemToDelete.id), isNull);
+      expect(provider.transactions, isEmpty);
+      expect(provider.getById('test_del_1'), isNull);
+    });
+
+    test('Storage isolates transactions by userId', () async {
+      final txA = TransactionItem(
+        id: 'u1_tx',
+        userId: 'user_a',
+        title: 'User A Income',
+        amount: 20000.0,
+        type: TransactionType.income,
+        categoryId: 'salary',
+        date: DateTime.now(),
+      );
+      await TransactionStorage.saveTransactions([txA], userId: 'user_a');
+
+      final loadedA =
+          await TransactionStorage.loadTransactions(userId: 'user_a');
+      final loadedB =
+          await TransactionStorage.loadTransactions(userId: 'user_b');
+
+      expect(loadedA.length, equals(1));
+      expect(loadedA.first.title, equals('User A Income'));
+      expect(loadedB, isEmpty);
     });
 
     test('Categories resolve properly for Income and Expense', () {

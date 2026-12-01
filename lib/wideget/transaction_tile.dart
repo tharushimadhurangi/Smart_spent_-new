@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/transaction_model.dart';
 import '../models/category_model.dart';
 import '../theme/app_theme.dart';
+import 'bank_account_selector.dart';
+import 'smart_spend_logo.dart';
 
 class TransactionTile extends StatelessWidget {
   final TransactionItem transaction;
@@ -17,12 +19,12 @@ class TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = Theme.of(context).cardTheme.color ??
-        Theme.of(context).colorScheme.surface;
+    final cardColor = SmartSpendThemeTokens.cardSurface(context);
     final textColor = Theme.of(context).colorScheme.onSurface;
-    final mutedColor = isDark ? AppColors.mutedText : const Color(0xFF65708A);
-    final borderColor = isDark ? AppColors.border : const Color(0xFFE1E5F0);
+    final mutedColor = SmartSpendThemeTokens.muted(context);
+    final borderColor = SmartSpendThemeTokens.border(context);
+    final accountLabel =
+        BankAccountOptions.resolveInitial(transaction.paymentMethod);
 
     final category = transaction.category;
     final isIncome = transaction.type == TransactionType.income;
@@ -99,25 +101,34 @@ class TransactionTile extends StatelessWidget {
                         ],
                       ),
                       if (transaction.paymentMethod.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 5),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
+                            horizontal: 7,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF192A4A)
-                                : const Color(0xFFE9EDF5),
-                            borderRadius: BorderRadius.circular(6),
+                            color: amountColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(7),
                           ),
-                          child: Text(
-                            transaction.paymentMethod,
-                            style: TextStyle(
-                              color: mutedColor,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w500,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                BankAccountOptions.iconFor(accountLabel),
+                                size: 11,
+                                color: amountColor,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                accountLabel,
+                                style: TextStyle(
+                                  color: amountColor,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

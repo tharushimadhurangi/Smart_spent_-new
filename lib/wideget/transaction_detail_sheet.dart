@@ -238,9 +238,9 @@ class TransactionDetailSheet extends StatelessWidget {
                 ),
                 Divider(color: borderColor, height: 22),
                 _buildDetailRow(
-                  icon: Icons.account_balance_wallet_outlined,
-                  iconColor: const Color(0xFF06B6D4),
-                  label: 'Payment Method',
+                  icon: Icons.account_balance_rounded,
+                  iconColor: AppColors.primary,
+                  label: 'Bank Account',
                   value: transaction.paymentMethod,
                   textColor: textColor,
                   mutedColor: mutedColor,

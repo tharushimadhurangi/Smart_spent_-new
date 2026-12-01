@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/category_model.dart';
+import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
-import 'transaction_history_screen.dart';
+import '../theme/app_theme.dart';
+import '../wideget/smart_spend_logo.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -12,248 +15,320 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
+  final List<TransactionCategory> _customCategories = [];
+  bool _showIncome = false;
+
   void _showAddCategoryDialog() {
-    final nameController = TextEditingController();
-    TransactionType selectedType = TransactionType.expense;
+    final controller = TextEditingController();
+    final selectedColor = _showIncome ? AppColors.primary : AppColors.error;
 
     showDialog(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF131A38),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Add Category',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  hintText: 'Category Name (e.g. Gym, Travel)',
-                  hintStyle: TextStyle(color: Color(0xFF8E9BB5)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Text('Expense'),
-                      selected: selectedType == TransactionType.expense,
-                      selectedColor: const Color(0xFFF43F5E),
-                      onSelected: (val) {
-                        setDialogState(
-                            () => selectedType = TransactionType.expense);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Text('Income'),
-                      selected: selectedType == TransactionType.income,
-                      selectedColor: const Color(0xFF10B981),
-                      onSelected: (val) {
-                        setDialogState(
-                            () => selectedType = TransactionType.income);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: Text(_showIncome ? 'New Income Category' : 'New Expense Category'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'Category name (e.g., Side Hustle)',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Color(0xFF8E9BB5))),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                if (name.isNotEmpty) {
-                  Navigator.pop(dialogCtx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Category "$name" created!'),
-                      backgroundColor: const Color(0xFF10B981),
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B5CF6),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Add'),
-            ),
-          ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              setState(() {
+                _customCategories.add(
+                  TransactionCategory(
+                    id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+                    name: name,
+                    icon: Icons.label_outline_rounded,
+                    color: selectedColor,
+                    type: _showIncome
+                        ? TransactionType.income
+                        : TransactionType.expense,
+                  ),
+                );
+              });
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Add'),
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    const bgDark = Color(0xFF070B19);
-    const cardDark = Color(0xFF131A38);
+    final textColor = Theme.of(context).colorScheme.onSurface;
+    final mutedColor = SmartSpendThemeTokens.muted(context);
+    final surfaceColor = SmartSpendThemeTokens.cardSurface(context);
+    final borderColor = SmartSpendThemeTokens.border(context);
 
-    final categories = TransactionCategory.predefinedCategories;
+    final baseCategories = _showIncome
+        ? TransactionCategory.incomeCategories
+        : TransactionCategory.expenseCategories;
+    final customMatching = _customCategories.where((c) => _showIncome
+        ? c.type == TransactionType.income
+        : c.type == TransactionType.expense);
+    final categories = [...baseCategories, ...customMatching];
 
     return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: const Text(
-          'Categories',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-          child: Column(
-            children: [
-              Expanded(
-                child: Consumer<TransactionProvider>(
-                  builder: (context, provider, _) {
-                    return GridView.builder(
-                      itemCount: categories.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 14,
-                        mainAxisSpacing: 14,
-                        childAspectRatio: 1.25,
-                      ),
-                      itemBuilder: (context, index) {
-                        final cat = categories[index];
-                        final txCount = provider.transactions
-                            .where((t) => t.categoryId == cat.id)
-                            .length;
-
-                        return GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => TransactionHistoryScreen(
-                                  initialCategoryFilter: cat.id,
+        child: Consumer<TransactionProvider>(
+          builder: (context, provider, _) {
+            return Column(
+              children: [
+                // Top Bar: Back + SmartSpendLogo on LEFT, Add on RIGHT
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => Navigator.of(context).pop(),
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: surfaceColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Icon(
+                                  Icons.arrow_back_ios_new_rounded,
+                                  size: 18,
+                                  color: textColor,
                                 ),
                               ),
-                            );
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: cardDark,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: cat.color.withValues(alpha: 0.35),
-                                width: 1.2,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: cat.color.withValues(alpha: 0.1),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  cat.icon,
-                                  size: 34,
-                                  color: cat.color,
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  cat.name,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: cat.color,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '$txCount records',
-                                  style: const TextStyle(
-                                    color: Color(0xFF8E9BB5),
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
                             ),
                           ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Bottom Button: + Add Category
-              Container(
-                width: double.infinity,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF8B5CF6),
-                      Color(0xFF7C3AED),
-                      Color(0xFF6D28D9),
+                          const SizedBox(width: 12),
+                          const SmartSpendLogo(scale: 0.85),
+                        ],
+                      ),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: _showAddCategoryDialog,
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.28),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.add_rounded,
+                              size: 22,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
                 ),
-                child: ElevatedButton.icon(
-                  onPressed: _showAddCategoryDialog,
-                  icon: const Icon(Icons.add_rounded,
-                      color: Colors.white, size: 20),
-                  label: const Text(
-                    'Add Category',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.bold,
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Categories',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18)),
+                ),
+
+                // Toggle Expense / Income Categories
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: surfaceColor,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        _buildTab(
+                          label: 'Expense Categories',
+                          selected: !_showIncome,
+                          activeColor: AppColors.error,
+                          mutedColor: mutedColor,
+                          onTap: () => setState(() => _showIncome = false),
+                        ),
+                        _buildTab(
+                          label: 'Income Categories',
+                          selected: _showIncome,
+                          activeColor: AppColors.primary,
+                          mutedColor: mutedColor,
+                          onTap: () => setState(() => _showIncome = true),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+
+                const SizedBox(height: 16),
+
+                // 2-Column Category Grid with transaction count & total
+                Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 1.25,
+                    ),
+                    itemCount: categories.length,
+                    itemBuilder: (context, index) {
+                      final cat = categories[index];
+                      final matching = provider.transactions
+                          .where((t) => t.categoryId == cat.id)
+                          .toList();
+                      final total = matching.fold<double>(
+                        0,
+                        (sum, item) => sum + item.amount,
+                      );
+
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: surfaceColor,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: cat.color.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    cat.icon,
+                                    color: cat.color,
+                                    size: 20,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cat.color.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '${matching.length}',
+                                    style: TextStyle(
+                                      color: cat.color,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  cat.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  TransactionItem.formatCurrency(total),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: mutedColor,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTab({
+    required String label,
+    required bool selected,
+    required Color activeColor,
+    required Color mutedColor,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? activeColor.withValues(alpha: 0.13)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: selected ? activeColor : mutedColor,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
           ),
         ),
       ),

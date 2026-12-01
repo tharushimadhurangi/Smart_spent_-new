@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/category_model.dart';
 import '../providers/transaction_provider.dart';
+import '../theme/app_theme.dart';
+import '../wideget/bank_account_selector.dart';
+import '../wideget/smart_spend_logo.dart';
+import '../wideget/transaction_detail_sheet.dart';
 import 'edit_transaction_screen.dart';
 
 class TransactionHistoryScreen extends StatefulWidget {
-  final TransactionType? initialTypeFilter;
-  final String? initialCategoryFilter;
-
-  const TransactionHistoryScreen({
-    super.key,
-    this.initialTypeFilter,
-    this.initialCategoryFilter,
-  });
+  const TransactionHistoryScreen({super.key});
 
   @override
   State<TransactionHistoryScreen> createState() =>
@@ -20,18 +18,10 @@ class TransactionHistoryScreen extends StatefulWidget {
 }
 
 class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  bool _isSearchVisible = false;
-
-  TransactionType? _typeFilter;
-  String? _categoryFilter;
-
-  @override
-  void initState() {
-    super.initState();
-    _typeFilter = widget.initialTypeFilter;
-    _categoryFilter = widget.initialCategoryFilter;
-  }
+  String _filterType = 'all'; // 'all', 'income', 'expense'
+  String _selectedAccount = 'all';
+  final _searchController = TextEditingController();
+  bool _isSearching = false;
 
   @override
   void dispose() {
@@ -41,245 +31,414 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const bgDark = Color(0xFF070B19);
-    const cardDark = Color(0xFF131A38);
-    const borderDark = Color(0xFF232D56);
-    const textMuted = Color(0xFF8E9BB5);
+    final textColor = Theme.of(context).colorScheme.onSurface;
+    final mutedColor = SmartSpendThemeTokens.muted(context);
+    final surfaceColor = SmartSpendThemeTokens.cardSurface(context);
+    final borderColor = SmartSpendThemeTokens.border(context);
 
     return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: const Text(
-          'Transaction History',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              _isSearchVisible ? Icons.close_rounded : Icons.search_rounded,
-              color: Colors.white,
-            ),
-            onPressed: () {
-              setState(() {
-                _isSearchVisible = !_isSearchVisible;
-                if (!_isSearchVisible) _searchController.clear();
-              });
-            },
-          ),
-        ],
-      ),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Consumer<TransactionProvider>(
           builder: (context, provider, _) {
-            if (provider.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            var items = provider.transactions;
-
-            // Type filter
-            if (_typeFilter != null) {
-              items = items.where((t) => t.type == _typeFilter).toList();
-            }
-
-            // Category filter
-            if (_categoryFilter != null) {
-              items =
-                  items.where((t) => t.categoryId == _categoryFilter).toList();
-            }
-
-            // Search query
             final query = _searchController.text.trim().toLowerCase();
-            if (query.isNotEmpty) {
-              items = items.where((t) {
-                return t.title.toLowerCase().contains(query) ||
-                    t.category.name.toLowerCase().contains(query);
-              }).toList();
-            }
+            final filtered = provider.transactions.where((item) {
+              if (_filterType == 'income' &&
+                  item.type != TransactionType.income) {
+                return false;
+              }
+              if (_filterType == 'expense' &&
+                  item.type != TransactionType.expense) {
+                return false;
+              }
+              if (_selectedAccount != 'all' &&
+                  BankAccountOptions.resolveInitial(item.paymentMethod) !=
+                      _selectedAccount) {
+                return false;
+              }
+              if (query.isNotEmpty) {
+                return item.title.toLowerCase().contains(query) ||
+                    item.category.name.toLowerCase().contains(query) ||
+                    item.paymentMethod.toLowerCase().contains(query);
+              }
+              return true;
+            }).toList();
 
             return Column(
               children: [
-                // Search Input (Collapsible)
-                if (_isSearchVisible)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                    child: TextField(
-                      controller: _searchController,
-                      autofocus: true,
-                      onChanged: (_) => setState(() {}),
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Search transactions...',
-                        hintStyle: const TextStyle(color: textMuted),
-                        filled: true,
-                        fillColor: cardDark,
-                        prefixIcon: const Icon(Icons.search,
-                            color: textMuted, size: 20),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: borderDark),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: borderDark),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                // Filter Pills: All / Income / Expense (Matching Screen 4)
+                // Top Bar: Back + SmartSpendLogo on LEFT, Search on RIGHT
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildPill(
-                        label: 'All',
-                        isSelected: _typeFilter == null,
-                        onTap: () => setState(() => _typeFilter = null),
+                      Row(
+                        children: [
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => Navigator.of(context).pop(),
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: surfaceColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Icon(
+                                  Icons.arrow_back_ios_new_rounded,
+                                  size: 18,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const SmartSpendLogo(scale: 0.85),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      _buildPill(
-                        label: 'Income',
-                        isSelected: _typeFilter == TransactionType.income,
-                        onTap: () => setState(
-                            () => _typeFilter = TransactionType.income),
-                      ),
-                      const SizedBox(width: 10),
-                      _buildPill(
-                        label: 'Expense',
-                        isSelected: _typeFilter == TransactionType.expense,
-                        onTap: () => setState(
-                            () => _typeFilter = TransactionType.expense),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            setState(() {
+                              _isSearching = !_isSearching;
+                              if (!_isSearching) _searchController.clear();
+                            });
+                          },
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: surfaceColor,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Icon(
+                              _isSearching
+                                  ? Icons.close_rounded
+                                  : Icons.search_rounded,
+                              size: 20,
+                              color: textColor,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
 
-                // Transactions List
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Transaction History',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+
+                if (_isSearching)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (_) => setState(() {}),
+                      style: TextStyle(color: textColor, fontSize: 14),
+                      decoration: InputDecoration(
+                        hintText: 'Search title, category, or bank account...',
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: mutedColor,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // Type Filter Pills
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      _buildTypeChip(
+                        'all',
+                        'All (${provider.transactions.length})',
+                        surfaceColor,
+                        borderColor,
+                        textColor,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildTypeChip(
+                        'income',
+                        'Income',
+                        surfaceColor,
+                        borderColor,
+                        textColor,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildTypeChip(
+                        'expense',
+                        'Expense',
+                        surfaceColor,
+                        borderColor,
+                        textColor,
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Bank Account Filter Strip
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    children: [
+                      _buildAccountChip(
+                        'all',
+                        'All Accounts',
+                        surfaceColor,
+                        borderColor,
+                        textColor,
+                      ),
+                      const SizedBox(width: 8),
+                      ...provider.bankAccounts.map(
+                        (acc) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _buildAccountChip(
+                            acc,
+                            acc,
+                            surfaceColor,
+                            borderColor,
+                            textColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Transaction List
                 Expanded(
-                  child: items.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No transactions found',
-                            style: TextStyle(color: textMuted, fontSize: 15),
+                  child: filtered.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 46,
+                                  color: mutedColor,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'No matching transactions',
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Try clearing filters or add a new transaction',
+                                  style: TextStyle(
+                                    color: mutedColor,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                          itemCount: items.length,
+                          itemCount: filtered.length,
                           separatorBuilder: (context, index) =>
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                           itemBuilder: (context, index) {
-                            final tx = items[index];
-                            final cat = tx.category;
-                            final isIncome = tx.type == TransactionType.income;
-                            final amountColor = isIncome
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFEF4444);
+                            final item = filtered[index];
+                            final isIncome = item.type == TransactionType.income;
+                            final itemColor =
+                                isIncome ? AppColors.success : AppColors.error;
+                            final cat = item.category;
+                            final account = BankAccountOptions.resolveInitial(
+                              item.paymentMethod,
+                            );
 
-                            return GestureDetector(
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        EditTransactionScreen(transaction: tx),
-                                  ),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cardDark,
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: surfaceColor,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                borderRadius: BorderRadius.circular(18),
+                                child: InkWell(
                                   borderRadius: BorderRadius.circular(18),
-                                  border:
-                                      Border.all(color: borderDark, width: 1),
-                                ),
-                                child: Row(
-                                  children: [
-                                    // Circular Category Icon (matching Screen 4)
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: cat.color.withValues(alpha: 0.2),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color:
-                                              cat.color.withValues(alpha: 0.4),
-                                          width: 1,
+                                  onTap: () => TransactionDetailSheet.show(
+                                    context,
+                                    item,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 46,
+                                          height: 46,
+                                          decoration: BoxDecoration(
+                                            color: cat.color
+                                                .withValues(alpha: 0.14),
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                          child: Icon(
+                                            cat.icon,
+                                            color: cat.color,
+                                            size: 22,
+                                          ),
                                         ),
-                                      ),
-                                      child: Icon(
-                                        cat.icon,
-                                        color: cat.color,
-                                        size: 22,
-                                      ),
-                                    ),
-
-                                    const SizedBox(width: 14),
-
-                                    // Title & Date
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            tx.title,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: textColor,
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                '${cat.name} • ${item.formattedDate}',
+                                                style: TextStyle(
+                                                  color: mutedColor,
+                                                  fontSize: 11.5,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 3,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: itemColor.withValues(
+                                                    alpha: 0.1,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      BankAccountOptions
+                                                          .iconFor(account),
+                                                      size: 11,
+                                                      color: itemColor,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      account,
+                                                      style: TextStyle(
+                                                        color: itemColor,
+                                                        fontSize: 10.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            tx.formattedDate,
-                                            style: const TextStyle(
-                                              color: textMuted,
-                                              fontSize: 12,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              item.formattedAmount,
+                                              style: TextStyle(
+                                                color: itemColor,
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w800,
+                                              ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
+                                            const SizedBox(height: 6),
+                                            InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              onTap: () {
+                                                Navigator.of(context).push(
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        EditTransactionScreen(
+                                                      transaction: item,
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 4,
+                                                  vertical: 2,
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.edit_outlined,
+                                                      size: 13,
+                                                      color: mutedColor,
+                                                    ),
+                                                    const SizedBox(width: 3),
+                                                    Text(
+                                                      'Edit',
+                                                      style: TextStyle(
+                                                        color: mutedColor,
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
-
-                                    // Amount
-                                    Text(
-                                      tx.formattedAmount,
-                                      style: TextStyle(
-                                        color: amountColor,
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-
-                                    const SizedBox(width: 8),
-
-                                    // Chevron right
-                                    const Icon(
-                                      Icons.chevron_right_rounded,
-                                      color: textMuted,
-                                      size: 18,
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             );
@@ -294,30 +453,88 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     );
   }
 
-  Widget _buildPill({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF8B5CF6) : const Color(0xFF131A38),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color:
-                isSelected ? const Color(0xFF8B5CF6) : const Color(0xFF232D56),
+  Widget _buildTypeChip(
+    String value,
+    String label,
+    Color surfaceColor,
+    Color borderColor,
+    Color textColor,
+  ) {
+    final selected = _filterType == value;
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => _filterType = value),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.primary : surfaceColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? AppColors.primary : borderColor,
+              ),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: selected ? Colors.white : textColor,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : const Color(0xFF8E9BB5),
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+      ),
+    );
+  }
+
+  Widget _buildAccountChip(
+    String value,
+    String label,
+    Color surfaceColor,
+    Color borderColor,
+    Color textColor,
+  ) {
+    final selected = _selectedAccount == value;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() => _selectedAccount = value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withValues(alpha: 0.14)
+                : surfaceColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? AppColors.primary : borderColor,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                value == 'all'
+                    ? Icons.account_balance_rounded
+                    : BankAccountOptions.iconFor(value),
+                size: 13,
+                color: selected ? AppColors.primary : textColor,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? AppColors.primary : textColor,
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
       ),

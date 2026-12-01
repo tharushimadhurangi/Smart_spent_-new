@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/transaction_model.dart';
 import '../services/transaction_storage.dart';
@@ -11,29 +14,114 @@ enum TimePeriodFilter {
 
 class TransactionProvider extends ChangeNotifier {
   List<TransactionItem> _transactions = [];
+  List<String> _bankAccounts =
+      List<String>.from(TransactionStorage.defaultBankAccounts);
   bool _isLoading = true;
   double _weeklyBudget = 20000.00;
 
-  TransactionProvider() {
+  String? _currentUserId;
+  String? _currentUserName;
+  String? _currentUserEmail;
+  StreamSubscription<User?>? _authSub;
+
+  TransactionProvider({bool listenToAuth = true}) {
+    _init(listenToAuth: listenToAuth);
+  }
+
+  bool get _isFirebaseReady {
+    try {
+      return Firebase.apps.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _init({required bool listenToAuth}) {
+    User? initialUser;
+    if (listenToAuth && _isFirebaseReady) {
+      initialUser = FirebaseAuth.instance.currentUser;
+      _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        final nextUid = user?.uid;
+        final nextEmail = user?.email;
+        final nextName = user?.displayName;
+        if (nextUid != _currentUserId ||
+            nextName != _currentUserName ||
+            nextEmail != _currentUserEmail) {
+          _syncUser(user);
+          _loadFromStorage();
+        }
+      });
+    }
+    _syncUser(initialUser);
     _loadFromStorage();
+  }
+
+  void _syncUser(User? user) {
+    _currentUserId = user?.uid;
+    _currentUserName = user?.displayName;
+    _currentUserEmail = user?.email;
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
   }
 
   bool get isLoading => _isLoading;
   double get weeklyBudget => _weeklyBudget;
+  String? get currentUserId => _currentUserId;
+  String? get currentUserEmail => _currentUserEmail;
+
+  String get currentUserName {
+    final display = _currentUserName?.trim();
+    if (display != null && display.isNotEmpty) {
+      return display;
+    }
+    final email = _currentUserEmail?.trim();
+    if (email != null && email.contains('@')) {
+      final raw = email.split('@').first;
+      if (raw.isNotEmpty) {
+        return raw[0].toUpperCase() + raw.substring(1);
+      }
+    }
+    return 'User';
+  }
+
+  Future<void> updateDisplayName(String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+
+    if (_isFirebaseReady) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await user.updateDisplayName(trimmed);
+        await user.reload();
+      }
+    }
+    _currentUserName = trimmed;
+    notifyListeners();
+  }
 
   List<TransactionItem> get transactions {
-    // Return sorted newest first
     final list = List<TransactionItem>.from(_transactions);
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
+
+  List<String> get bankAccounts => List.unmodifiable(_bankAccounts);
 
   Future<void> _loadFromStorage() async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      _transactions = await TransactionStorage.loadTransactions();
+      _transactions = await TransactionStorage.loadTransactions(
+        userId: _currentUserId,
+      );
+      _bankAccounts = await TransactionStorage.loadBankAccounts(
+        userId: _currentUserId,
+      );
     } catch (e) {
       debugPrint('Error loading transactions: $e');
     } finally {
@@ -76,7 +164,7 @@ class TransactionProvider extends ChangeNotifier {
     return list;
   }
 
-  List<TransactionItem> recentTransactions([int limit = 5]) {
+  List<TransactionItem> recentTransactions([int limit = 3]) {
     final sorted = transactions;
     if (sorted.length <= limit) return sorted;
     return sorted.sublist(0, limit);
@@ -100,7 +188,6 @@ class TransactionProvider extends ChangeNotifier {
         }).toList();
 
       case TimePeriodFilter.thisWeek:
-        // Week starts Monday
         final daysFromMonday = now.weekday - 1;
         final monday = today.subtract(Duration(days: daysFromMonday));
         return items.where((t) {
@@ -119,7 +206,6 @@ class TransactionProvider extends ChangeNotifier {
     }
   }
 
-  // Weekly expenses for budget pacing card
   double get currentWeekExpenses {
     final weekItems =
         filterByPeriod(expenseTransactions, TimePeriodFilter.thisWeek);
@@ -132,7 +218,6 @@ class TransactionProvider extends ChangeNotifier {
     return ratio.clamp(0.0, 1.0);
   }
 
-  // Category breakdown for expenses
   Map<String, double> get expenseBreakdownByCategory {
     final Map<String, double> map = {};
     for (final tx in expenseTransactions) {
@@ -141,7 +226,6 @@ class TransactionProvider extends ChangeNotifier {
     return map;
   }
 
-  // Category breakdown for income
   Map<String, double> get incomeBreakdownByCategory {
     final Map<String, double> map = {};
     for (final tx in incomeTransactions) {
@@ -152,9 +236,15 @@ class TransactionProvider extends ChangeNotifier {
 
   // CRUD Operations
   Future<void> addTransaction(TransactionItem item) async {
-    _transactions.insert(0, item);
+    final scopedItem = (_currentUserId != null && _currentUserId!.isNotEmpty)
+        ? item.copyWith(userId: _currentUserId)
+        : item;
+    _transactions.insert(0, scopedItem);
     notifyListeners();
-    await TransactionStorage.saveTransactions(_transactions);
+    await TransactionStorage.saveTransactions(
+      _transactions,
+      userId: _currentUserId,
+    );
   }
 
   Future<void> updateTransaction(TransactionItem item) async {
@@ -162,25 +252,65 @@ class TransactionProvider extends ChangeNotifier {
     if (index != -1) {
       _transactions[index] = item;
       notifyListeners();
-      await TransactionStorage.saveTransactions(_transactions);
+      await TransactionStorage.saveTransactions(
+        _transactions,
+        userId: _currentUserId,
+      );
     }
   }
 
   Future<void> deleteTransaction(String id) async {
     _transactions.removeWhere((t) => t.id == id);
     notifyListeners();
-    await TransactionStorage.saveTransactions(_transactions);
+    await TransactionStorage.saveTransactions(
+      _transactions,
+      userId: _currentUserId,
+    );
   }
 
   Future<void> restoreTransaction(
-      TransactionItem item, int originalIndex) async {
+    TransactionItem item,
+    int originalIndex,
+  ) async {
     if (originalIndex >= 0 && originalIndex <= _transactions.length) {
       _transactions.insert(originalIndex, item);
     } else {
       _transactions.add(item);
     }
     notifyListeners();
-    await TransactionStorage.saveTransactions(_transactions);
+    await TransactionStorage.saveTransactions(
+      _transactions,
+      userId: _currentUserId,
+    );
+  }
+
+  Future<bool> addBankAccount(String accountName) async {
+    final trimmed = accountName.trim();
+    if (trimmed.isEmpty) return false;
+    final exists = _bankAccounts.any(
+      (a) => a.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (exists) return false;
+
+    _bankAccounts = [trimmed, ..._bankAccounts];
+    notifyListeners();
+    await TransactionStorage.saveBankAccounts(
+      _bankAccounts,
+      userId: _currentUserId,
+    );
+    return true;
+  }
+
+  Future<bool> removeBankAccount(String accountName) async {
+    if (_bankAccounts.length <= 1) return false;
+    _bankAccounts =
+        _bankAccounts.where((a) => a != accountName).toList();
+    notifyListeners();
+    await TransactionStorage.saveBankAccounts(
+      _bankAccounts,
+      userId: _currentUserId,
+    );
+    return true;
   }
 
   TransactionItem? getById(String id) {

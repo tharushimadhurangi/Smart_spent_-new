@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'smart_spend_logo.dart';
 
 class CustomBottomNav extends StatelessWidget {
   final int selectedIndex;
@@ -11,53 +12,40 @@ class CustomBottomNav extends StatelessWidget {
     required this.onItemSelected,
   });
 
-  // 8 Navigation Icons
+  // Main 4 Bottom Navigation tabs (Home, Income, Expense, Profile)
   static const List<IconData> icons = [
-    Icons.home_rounded,
-    Icons.bar_chart_rounded,
-    Icons.remove_circle_outline_rounded,
-    Icons.insert_chart_outlined_rounded,
-    Icons.receipt_long_rounded,
-    Icons.track_changes_rounded,
-    Icons.verified_user_outlined,
-    Icons.person_outline_rounded,
+    Icons.home_rounded, // 0 Home
+    Icons.bar_chart_rounded, // 1 Income
+    Icons.remove_circle_outline_rounded, // 2 Expense
+    Icons.person_outline_rounded, // 3 Profile
   ];
 
-  // 8 Navigation Labels
   static const List<String> labels = [
-    'Dashboard',
+    'Home',
     'Income',
     'Expense',
-    'Reports',
-    'Bills',
-    'Goals',
-    'Warranty',
     'Profile',
   ];
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final Color navColor = isDark ? const Color(0xFF193526) : Colors.white;
-
-    final Color selectedBg =
-        isDark ? const Color(0xFF28563A) : const Color(0xFFE5F3E9);
-
-    final Color activeColor =
-        isDark ? const Color(0xFF81C995) : AppColors.primary;
-
-    final Color inactiveColor =
-        isDark ? const Color(0xFFB5C8B9) : const Color(0xFF89968D);
-
-    final Color borderColor =
-        isDark ? const Color(0xFF345440) : AppColors.border;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final Color navColor = isDark
+        ? theme.colorScheme.surface
+        : (theme.navigationBarTheme.backgroundColor ?? Colors.white);
+    final Color selectedBg = isDark
+        ? theme.colorScheme.primary.withValues(alpha: 0.22)
+        : (theme.navigationBarTheme.indicatorColor ?? const Color(0xFFE5F3E9));
+    final Color activeColor = theme.colorScheme.primary;
+    final Color inactiveColor = SmartSpendThemeTokens.muted(context);
+    final Color borderColor = SmartSpendThemeTokens.border(context);
 
     return SafeArea(
       child: Container(
-        margin: const EdgeInsets.fromLTRB(10, 5, 10, 12),
+        margin: const EdgeInsets.fromLTRB(14, 5, 14, 12),
         padding: const EdgeInsets.symmetric(
-          horizontal: 5,
+          horizontal: 8,
           vertical: 7,
         ),
         decoration: BoxDecoration(
@@ -70,7 +58,7 @@ class CustomBottomNav extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(
-                alpha: isDark ? 0.15 : 0.06,
+                alpha: isDark ? 0.22 : 0.06,
               ),
               blurRadius: 12,
               offset: const Offset(0, 4),
@@ -91,7 +79,7 @@ class CustomBottomNav extends StatelessWidget {
                   curve: Curves.easeInOut,
                   padding: const EdgeInsets.symmetric(
                     vertical: 8,
-                    horizontal: 2,
+                    horizontal: 4,
                   ),
                   decoration: BoxDecoration(
                     color: isSelected ? selectedBg : Colors.transparent,
@@ -105,26 +93,28 @@ class CustomBottomNav extends StatelessWidget {
                         size: 23,
                         color: isSelected ? activeColor : inactiveColor,
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           labels[index],
                           style: TextStyle(
                             color: isSelected ? activeColor : inactiveColor,
-                            fontSize: 10,
+                            fontSize: 10.5,
                             fontWeight:
                                 isSelected ? FontWeight.bold : FontWeight.w600,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
-                        height: 4,
-                        width: isSelected ? 30 : 0,
+                        height: 3.5,
+                        width: isSelected ? 28 : 0,
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
+                          color: isDark
+                              ? theme.colorScheme.secondary
+                              : AppColors.primary,
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),

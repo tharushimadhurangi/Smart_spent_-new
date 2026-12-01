@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../wideget/bank_account_selector.dart';
+import '../wideget/smart_spend_logo.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../models/category_model.dart';
@@ -48,13 +50,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   late TimeOfDay _selectedTime;
   late String _selectedPaymentMethod;
 
-  final List<String> _paymentMethods = [
-    'Bank Account',
-    'Cash',
-    'Credit Card',
-    'Debit Card',
-    'Mobile Wallet',
-  ];
+
 
   @override
   void initState() {
@@ -113,19 +109,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
       initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              surface: AppColors.card,
-              onSurface: Colors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (picked != null) {
@@ -139,19 +122,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     final picked = await showTimePicker(
       context: context,
       initialTime: _selectedTime,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              surface: AppColors.card,
-              onSurface: Colors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (picked != null) {
@@ -235,11 +205,10 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF101D35) : Colors.white;
+    final cardColor = Theme.of(context).scaffoldBackgroundColor;
     final textColor = Theme.of(context).colorScheme.onSurface;
-    final mutedColor = isDark ? AppColors.mutedText : const Color(0xFF65708A);
-    final borderColor = isDark ? AppColors.border : const Color(0xFFE1E5F0);
+    final mutedColor = SmartSpendThemeTokens.muted(context);
+    final borderColor = SmartSpendThemeTokens.border(context);
     final isEditing = widget.existingTransaction != null;
 
     final categories = _selectedType == TransactionType.income
@@ -311,9 +280,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF0D1B33)
-                      : const Color(0xFFF0F2F8),
+                  color: SmartSpendThemeTokens.cardSurface(context),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: borderColor),
                 ),
@@ -532,9 +499,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? cat.color.withValues(alpha: 0.22)
-                              : (isDark
-                                  ? const Color(0xFF0D1B33)
-                                  : const Color(0xFFF0F2F8)),
+                              : SmartSpendThemeTokens.cardSurface(context),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: isSelected ? cat.color : borderColor,
@@ -598,11 +563,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                               vertical: 14,
                             ),
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF0D1B33)
-                                  : const Color(0xFFF0F2F8),
+                              color: SmartSpendThemeTokens.cardSurface(context),
                               borderRadius: BorderRadius.circular(15),
-                              border: Border.all(color: borderColor),
+                              border: Border.all(
+                                color: SmartSpendThemeTokens.border(context),
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -650,11 +615,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                               vertical: 14,
                             ),
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF0D1B33)
-                                  : const Color(0xFFF0F2F8),
+                              color: SmartSpendThemeTokens.cardSurface(context),
                               borderRadius: BorderRadius.circular(15),
-                              border: Border.all(color: borderColor),
+                              border: Border.all(
+                                color: SmartSpendThemeTokens.border(context),
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -684,35 +649,17 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
 
               const SizedBox(height: 20),
 
-              // Payment Method
-              Text(
-                'Payment Account / Method',
-                style: TextStyle(
-                  color: mutedColor,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedPaymentMethod,
-                dropdownColor: cardColor,
-                style: TextStyle(color: textColor, fontSize: 14),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.credit_card_rounded),
-                ),
-                items: _paymentMethods.map((method) {
-                  return DropdownMenuItem<String>(
-                    value: method,
-                    child: Text(method),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    setState(() {
-                      _selectedPaymentMethod = val;
-                    });
-                  }
+              // Select Bank Account
+              BankAccountSelector(
+                selectedAccount:
+                    BankAccountOptions.resolveInitial(_selectedPaymentMethod),
+                accentColor: _selectedType == TransactionType.income
+                    ? AppColors.primary
+                    : AppColors.error,
+                onSelected: (val) {
+                  setState(() {
+                    _selectedPaymentMethod = val;
+                  });
                 },
               ),
 

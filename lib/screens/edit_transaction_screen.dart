@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../models/transaction_model.dart';
+
 import '../models/category_model.dart';
+import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
+import '../theme/app_theme.dart';
+import '../wideget/bank_account_selector.dart';
+import '../wideget/smart_spend_logo.dart';
 
 class EditTransactionScreen extends StatefulWidget {
   final TransactionItem transaction;
 
-  const EditTransactionScreen({
-    super.key,
-    required this.transaction,
-  });
+  const EditTransactionScreen({super.key, required this.transaction});
 
   @override
   State<EditTransactionScreen> createState() => _EditTransactionScreenState();
@@ -20,7 +22,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _titleController;
   late TextEditingController _amountController;
+  late TextEditingController _notesController;
   late String _selectedCategoryId;
+  late String _selectedBankAccount;
   late DateTime _selectedDate;
 
   @override
@@ -28,9 +32,18 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     super.initState();
     _titleController = TextEditingController(text: widget.transaction.title);
     _amountController = TextEditingController(
-      text: widget.transaction.amount.round().toString(),
+      text: widget.transaction.amount.toStringAsFixed(
+        widget.transaction.amount.truncateToDouble() ==
+                widget.transaction.amount
+            ? 0
+            : 2,
+      ),
     );
+    _notesController = TextEditingController(text: widget.transaction.notes);
     _selectedCategoryId = widget.transaction.categoryId;
+    _selectedBankAccount = BankAccountOptions.resolveInitial(
+      widget.transaction.paymentMethod,
+    );
     _selectedDate = widget.transaction.date;
   }
 
@@ -38,8 +51,11 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   void dispose() {
     _titleController.dispose();
     _amountController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
+
+  bool get _isIncome => widget.transaction.type == TransactionType.income;
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -47,425 +63,584 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF8B5CF6),
-              surface: Color(0xFF131A38),
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() {
-        _selectedDate = picked;
+        _selectedDate = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _selectedDate.hour,
+          _selectedDate.minute,
+        );
       });
     }
   }
 
-  void _updateTransaction() {
+  String _formatDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  void _update() {
     if (!_formKey.currentState!.validate()) return;
 
-    final title = _titleController.text.trim();
-    final amount =
-        double.tryParse(_amountController.text.trim().replaceAll(',', ''));
+    final amount = double.tryParse(_amountController.text.replaceAll(',', ''));
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid amount')),
+        const SnackBar(
+          content: Text('Please enter a valid positive amount'),
+          backgroundColor: AppColors.error,
+        ),
       );
       return;
     }
 
-    final category = TransactionCategory.getById(_selectedCategoryId);
     final updated = widget.transaction.copyWith(
-      title: title,
+      title: _titleController.text.trim(),
       amount: amount,
-      type: category.type,
       categoryId: _selectedCategoryId,
+      paymentMethod: _selectedBankAccount,
       date: _selectedDate,
+      notes: _notesController.text.trim(),
     );
 
-    Provider.of<TransactionProvider>(context, listen: false)
-        .updateTransaction(updated);
-    Navigator.pop(context);
+    context.read<TransactionProvider>().updateTransaction(updated);
+    Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Updated "${updated.title}" successfully!'),
-        backgroundColor: const Color(0xFF10B981),
+        content: Text('Updated "${updated.title}"'),
+        backgroundColor: AppColors.primary,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  void _confirmDelete() {
-    showDialog(
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF131A38),
-        title: const Text('Delete Transaction?',
-            style: TextStyle(color: Colors.white)),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Transaction'),
         content: Text(
-          'Are you sure you want to delete "${widget.transaction.title}"?',
-          style: const TextStyle(color: Color(0xFF8E9BB5)),
+          'Delete "${widget.transaction.title}" (${widget.transaction.formattedAmount})?',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel',
-                style: TextStyle(color: Color(0xFF8E9BB5))),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              final provider =
-                  Provider.of<TransactionProvider>(context, listen: false);
-              final deleted = widget.transaction;
-              final originalIndex =
-                  provider.transactions.indexWhere((t) => t.id == deleted.id);
-
-              Navigator.pop(dialogCtx); // close dialog
-              Navigator.pop(context); // close edit screen
-
-              provider.deleteTransaction(deleted.id);
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Deleted "${deleted.title}"'),
-                  action: SnackBarAction(
-                    label: 'UNDO',
-                    textColor: const Color(0xFFA855F7),
-                    onPressed: () {
-                      provider.restoreTransaction(deleted, originalIndex);
-                    },
-                  ),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
+
+    if (confirmed == true && mounted) {
+      context.read<TransactionProvider>().deleteTransaction(widget.transaction.id);
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Deleted "${widget.transaction.title}"'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    const bgDark = Color(0xFF070B19);
-    const cardDark = Color(0xFF131A38);
-    const borderDark = Color(0xFF232D56);
-    const textMuted = Color(0xFF8E9BB5);
+    final textColor = Theme.of(context).colorScheme.onSurface;
+    final mutedColor = SmartSpendThemeTokens.muted(context);
+    final surfaceColor = SmartSpendThemeTokens.cardSurface(context);
+    final borderColor = SmartSpendThemeTokens.border(context);
 
-    final currentCategory = TransactionCategory.getById(_selectedCategoryId);
+    final accentColor = _isIncome ? AppColors.primary : AppColors.error;
+    final categories = _isIncome
+        ? TransactionCategory.incomeCategories
+        : TransactionCategory.expenseCategories;
 
     return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: const Text(
-          'Edit Transaction',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline_rounded,
-                color: Color(0xFFEF4444)),
-            tooltip: 'Delete',
-            onPressed: _confirmDelete,
-          ),
-        ],
-      ),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const SizedBox(height: 10),
-
-                // Category Icon with Pencil Badge (Matching Screen 6)
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 82,
-                      height: 82,
-                      decoration: BoxDecoration(
-                        color: currentCategory.color.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: currentCategory.color.withValues(alpha: 0.5),
-                          width: 2,
+        child: Column(
+          children: [
+            // Top Bar: Back + SmartSpendLogo on LEFT, Delete on RIGHT
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.of(context).pop(),
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: surfaceColor,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              size: 18,
+                              color: textColor,
+                            ),
+                          ),
                         ),
                       ),
-                      child: Icon(
-                        currentCategory.icon,
-                        size: 40,
-                        color: currentCategory.color,
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
+                      const SizedBox(width: 12),
+                      const SmartSpendLogo(scale: 0.85),
+                    ],
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _confirmDelete,
                       child: Container(
-                        padding: const EdgeInsets.all(6),
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: bgDark, width: 2),
+                          color: AppColors.error.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.error.withValues(alpha: 0.25),
+                          ),
                         ),
                         child: const Icon(
-                          Icons.edit,
-                          size: 13,
-                          color: Colors.white,
+                          Icons.delete_outline_rounded,
+                          color: AppColors.error,
+                          size: 20,
                         ),
                       ),
                     ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                Text(
-                  currentCategory.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
                   ),
-                ),
+                ],
+              ),
+            ),
 
-                const SizedBox(height: 28),
-
-                // Title Input
-                TextFormField(
-                  controller: _titleController,
-                  style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                  decoration: InputDecoration(
-                    hintText: 'Title',
-                    hintStyle: const TextStyle(color: textMuted),
-                    filled: true,
-                    fillColor: cardDark,
-                    prefixIcon:
-                        const Icon(Icons.title_rounded, color: textMuted),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: borderDark),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: borderDark),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                          color: Color(0xFF8B5CF6), width: 1.5),
+            // Title Row
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _isIncome ? 'Edit Income' : 'Edit Expense',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Please enter a title'
-                      : null,
-                ),
-
-                const SizedBox(height: 16),
-
-                // Amount Input
-                TextFormField(
-                  controller: _amountController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold),
-                  decoration: InputDecoration(
-                    hintText: 'Amount',
-                    hintStyle: const TextStyle(color: textMuted),
-                    filled: true,
-                    fillColor: cardDark,
-                    prefixIcon: const Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                      child: Text(
-                        'Amount',
-                        style: TextStyle(
-                            color: textMuted,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13.5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      _isIncome ? 'Income Entry' : 'Expense Entry',
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: borderDark),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: borderDark),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                          color: Color(0xFF8B5CF6), width: 1.5),
-                    ),
                   ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Please enter amount'
-                      : null,
-                ),
+                ],
+              ),
+            ),
 
-                const SizedBox(height: 16),
+            // Form Content
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Hero Amount Card
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 18,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Amount (LKR)',
+                              style: TextStyle(
+                                color: mutedColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(
+                                  'Rs ',
+                                  style: TextStyle(
+                                    color: accentColor,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                IntrinsicWidth(
+                                  child: TextFormField(
+                                    controller: _amountController,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                        RegExp(r'^\d*\.?\d{0,2}'),
+                                      ),
+                                    ],
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: textColor,
+                                      fontSize: 34,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      hintText: '0',
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      errorBorder: InputBorder.none,
+                                      focusedErrorBorder: InputBorder.none,
+                                      filled: false,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    validator: (val) {
+                                      if (val == null || val.trim().isEmpty) {
+                                        return 'Enter amount';
+                                      }
+                                      final parsed = double.tryParse(
+                                        val.replaceAll(',', ''),
+                                      );
+                                      if (parsed == null || parsed <= 0) {
+                                        return 'Invalid amount';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
 
-                // Category Dropdown
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedCategoryId,
-                  dropdownColor: cardDark,
-                  style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: cardDark,
-                    prefixIcon: const Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                      child: Text(
+                      const SizedBox(height: 20),
+
+                      // Category Horizontal Icon Cards
+                      Text(
                         'Category',
                         style: TextStyle(
-                            color: textMuted,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13.5),
+                          color: textColor,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: borderDark),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: borderDark),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                          color: Color(0xFF8B5CF6), width: 1.5),
-                    ),
-                  ),
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                      color: textMuted),
-                  items: TransactionCategory.allCategories.map((cat) {
-                    return DropdownMenuItem<String>(
-                      value: cat.id,
-                      child: Row(
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 82,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: categories.length,
+                          separatorBuilder: (context, index) => const SizedBox(width: 10),
+                          itemBuilder: (context, index) {
+                            final cat = categories[index];
+                            final selected = cat.id == _selectedCategoryId;
+                            return Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(18),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedCategoryId = cat.id;
+                                  });
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  width: 82,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? accentColor.withValues(alpha: 0.13)
+                                        : surfaceColor,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color:
+                                          selected ? accentColor : borderColor,
+                                      width: selected ? 1.6 : 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        cat.icon,
+                                        size: 23,
+                                        color: selected
+                                            ? accentColor
+                                            : cat.color,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        cat.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: selected
+                                              ? accentColor
+                                              : textColor,
+                                          fontSize: 11.5,
+                                          fontWeight: selected
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Title & Date row
+                      Text(
+                        'Title & Date',
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(cat.icon, color: cat.color, size: 18),
-                          const SizedBox(width: 8),
-                          Text(cat.name,
-                              style: const TextStyle(color: Colors.white)),
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              controller: _titleController,
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Transaction title...',
+                                prefixIcon: Icon(
+                                  Icons.edit_outlined,
+                                  size: 19,
+                                  color: mutedColor,
+                                ),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) {
+                                  return 'Enter title';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: _pickDate,
+                                child: Container(
+                                  height: 54,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: surfaceColor,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.calendar_today_rounded,
+                                        size: 15,
+                                        color: accentColor,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          _formatDate(_selectedDate),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() => _selectedCategoryId = val);
-                    }
-                  },
-                ),
 
-                const SizedBox(height: 16),
+                      const SizedBox(height: 18),
 
-                // Date Picker field
-                GestureDetector(
-                  onTap: _pickDate,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 16),
-                    decoration: BoxDecoration(
-                      color: cardDark,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: borderDark),
-                    ),
-                    child: Row(
-                      children: [
-                        const Text(
-                          'Date',
-                          style: TextStyle(
-                              color: textMuted,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13.5),
+                      // Select Bank Account
+                      BankAccountSelector(
+                        selectedAccount: _selectedBankAccount,
+                        accentColor: accentColor,
+                        onSelected: (account) {
+                          setState(() {
+                            _selectedBankAccount = account;
+                          });
+                        },
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Notes
+                      Text(
+                        'Notes (Optional)',
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(width: 20),
-                        const Icon(Icons.calendar_month_rounded,
-                            color: textMuted, size: 19),
-                        const SizedBox(width: 8),
-                        Text(
-                          widget.transaction.formattedDate,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 14.5),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _notesController,
+                        maxLines: 2,
+                        style: TextStyle(color: textColor, fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: 'Add extra details...',
+                          prefixIcon: Icon(
+                            Icons.notes_rounded,
+                            color: mutedColor,
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 38),
-
-                // Update Button
-                Container(
-                  width: double.infinity,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF8B5CF6),
-                        Color(0xFF7C3AED),
-                        Color(0xFF6D28D9),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
-                  child: ElevatedButton(
-                    onPressed: _updateTransaction,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18)),
+                ),
+              ),
+            ),
+
+            // Update Button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+              child: Container(
+                width: double.infinity,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: _isIncome
+                      ? AppTheme.primaryGradient
+                      : const LinearGradient(
+                          colors: [AppColors.error, Color(0xFFB91C1C)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.28),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
                     ),
-                    child: const Text(
-                      'Update',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  ],
+                ),
+                child: ElevatedButton(
+                  onPressed: _update,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
                     ),
                   ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.save_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Save Changes',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
