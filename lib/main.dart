@@ -6,10 +6,12 @@ import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 import 'providers/transaction_provider.dart';
 import 'pages/onboarding/splash_screen.dart';
+import 'screens/reports_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Firebase Initialization
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -33,13 +35,21 @@ class SmartSpentApp extends StatelessWidget {
         builder: (context, currentMode, _) {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
+
             title: 'SmartSpend',
+
+            // Application Themes
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: currentMode,
 
-            // Start with Splash Screen
+            // Initial Screen
             home: const SplashScreen(),
+
+            // Application Routes
+            routes: {
+              '/reports': (context) => const ReportsScreen(),
+            },
           );
         },
       ),

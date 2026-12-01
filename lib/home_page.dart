@@ -7,6 +7,7 @@ import 'providers/transaction_provider.dart';
 import 'screens/bank_accounts_screen.dart';
 import 'screens/categories_screen.dart';
 import 'screens/transaction_history_screen.dart';
+import 'tabs/bills_tab.dart';
 import 'tabs/dashboard_tab.dart';
 import 'tabs/expenses_tab.dart';
 import 'tabs/incomes_tab.dart';
@@ -25,6 +26,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int selectedIndex = 0;
+
   bool isLoggingOut = false;
 
   late final List<Widget> pages;
@@ -33,39 +35,62 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
+    debugPrint('Updated HomePage initialized');
+
     pages = [
+      // Index 0 - Dashboard
       DashboardTab(
         onNavigateTab: _selectTab,
         onOpenMenu: _openMenuDrawer,
       ),
+
+      // Index 1 - Income
       IncomesTab(
         onNavigateBack: () => _selectTab(0),
       ),
+
+      // Index 2 - Expenses
       ExpensesTab(
         onNavigateBack: () => _selectTab(0),
       ),
+
+      // Index 3 - Profile
       PlaceholderTab(
         title: 'Profile',
         icon: Icons.person_outline_rounded,
         onOpenMenu: _openMenuDrawer,
       ),
-      _ReportsWrapper(onOpenMenu: _openMenuDrawer),
-      PlaceholderTab(
-        title: 'Bills',
-        icon: Icons.receipt_long_rounded,
+
+      // Index 4 - Reports
+      _MenuTabWrapper(
+        title: 'Reports',
         onOpenMenu: _openMenuDrawer,
+        child: const ReportsTab(),
       ),
+
+      // Index 5 - Bills
+      _MenuTabWrapper(
+        title: 'Bills',
+        onOpenMenu: _openMenuDrawer,
+        child: const BillsTab(),
+      ),
+
+      // Index 6 - Goals
       PlaceholderTab(
         title: 'Goals',
         icon: Icons.flag_outlined,
         onOpenMenu: _openMenuDrawer,
       ),
+
+      // Index 7 - Warranty
       PlaceholderTab(
         title: 'Warranty',
         icon: Icons.verified_outlined,
         onOpenMenu: _openMenuDrawer,
       ),
     ];
+
+    debugPrint('Total pages: ${pages.length}');
   }
 
   void _openMenuDrawer() {
@@ -93,11 +118,15 @@ class _HomePageState extends State<HomePage> {
       }
       // AuthGate automatically displays LoginPage.
     } catch (e) {
+      debugPrint('Logout error: $e');
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Logout failed. Please try again.'),
+          content: Text(
+            'Logout failed. Please try again.',
+          ),
         ),
       );
     } finally {
@@ -348,10 +377,16 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _ReportsWrapper extends StatelessWidget {
+class _MenuTabWrapper extends StatelessWidget {
+  final String title;
   final VoidCallback onOpenMenu;
+  final Widget child;
 
-  const _ReportsWrapper({required this.onOpenMenu});
+  const _MenuTabWrapper({
+    required this.title,
+    required this.onOpenMenu,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -365,15 +400,17 @@ class _ReportsWrapper extends StatelessWidget {
           icon: const Icon(Icons.menu_rounded),
           onPressed: onOpenMenu,
         ),
-        title: const Row(
+        title: Row(
           children: [
-            SmartSpendLogo(scale: 0.85),
-            SizedBox(width: 10),
-            Text('Reports'),
+            const SmartSpendLogo(scale: 0.85),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(title, overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
       ),
-      body: const ReportsTab(),
+      body: child,
     );
   }
 }
@@ -494,7 +531,10 @@ class _DrawerUtilityItem extends StatelessWidget {
   }
 }
 
-// Placeholder Pages
+// =====================================
+// PLACEHOLDER PAGES
+// =====================================
+
 class PlaceholderTab extends StatelessWidget {
   final String title;
   final IconData icon;
