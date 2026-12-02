@@ -1,164 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/category_model.dart';
+import '../models/bank_account_model.dart';
 import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_theme.dart';
-import '../wideget/bank_account_selector.dart';
+import '../wideget/add_bank_account_dialog.dart';
 import '../wideget/smart_spend_logo.dart';
 
 class BankAccountsScreen extends StatelessWidget {
   const BankAccountsScreen({super.key});
 
-  static const List<String> _quickSuggestions = [
-    'NSB',
-    'Seylan Bank',
-    'NDB Bank',
-    'DFCC Bank',
-    'Cargills Bank',
-    'FriMi',
-  ];
-
-  Future<void> _showAddBankDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) {
-        final textColor = Theme.of(ctx).colorScheme.onSurface;
-        final mutedColor = SmartSpendThemeTokens.muted(ctx);
-        final surfaceColor = SmartSpendThemeTokens.cardSurface(ctx);
-        final borderColor = SmartSpendThemeTokens.border(ctx);
-
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          title: const Text(
-            'Add New Bank Account',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Added accounts appear in Select Bank Account for Income & Expenses.',
-                    style: TextStyle(color: mutedColor, fontSize: 12.5),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: controller,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.words,
-                    style: TextStyle(color: textColor),
-                    decoration: const InputDecoration(
-                      labelText: 'Bank / Account Name',
-                      hintText: 'e.g., NSB, Seylan Bank',
-                      prefixIcon: Icon(Icons.account_balance_rounded),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter a bank account name';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Quick Suggestions',
-                    style: TextStyle(
-                      color: mutedColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: _quickSuggestions.map((name) {
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          controller.text = name;
-                          controller.selection = TextSelection.collapsed(
-                            offset: name.length,
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: surfaceColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Text(
-                            '+ $name',
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final added = await context
-                    .read<TransactionProvider>()
-                    .addBankAccount(controller.text);
-                if (!ctx.mounted) return;
-                Navigator.of(ctx).pop();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      added
-                          ? 'Added "${controller.text.trim()}" to Bank Accounts'
-                          : 'This bank account already exists',
-                    ),
-                    backgroundColor:
-                        added ? AppColors.primary : AppColors.warning,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-              child: const Text('Add Account'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _confirmRemove(BuildContext context, String account) async {
+  Future<void> _confirmRemove(BuildContext context, BankAccount account) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Remove Bank Account'),
         content: Text(
-          'Remove "$account" from Select Bank Account options?',
+          'Remove "${account.displayLabel}" from Bank Accounts and Select Bank Account?',
         ),
         actions: [
           TextButton(
@@ -175,11 +34,11 @@ class BankAccountsScreen extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await context.read<TransactionProvider>().removeBankAccount(account);
+      await context.read<TransactionProvider>().removeBankAccount(account.id);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Removed "$account"'),
+          content: Text('Removed "${account.displayLabel}"'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -199,6 +58,7 @@ class BankAccountsScreen extends StatelessWidget {
         child: Consumer<TransactionProvider>(
           builder: (context, provider, _) {
             final accounts = provider.bankAccounts;
+            final totalBalance = provider.totalBankAccountsBalance;
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,7 +100,7 @@ class BankAccountsScreen extends StatelessWidget {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: () => _showAddBankDialog(context),
+                          onTap: () => AddBankAccountSheet.show(context),
                           child: Container(
                             width: 42,
                             height: 42,
@@ -265,7 +125,7 @@ class BankAccountsScreen extends StatelessWidget {
 
                 // Page Title
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -282,7 +142,7 @@ class BankAccountsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Used in Income & Expense account selection',
+                            'Manage accounts used in Income & Expenses',
                             style: TextStyle(
                               color: mutedColor,
                               fontSize: 12.5,
@@ -300,7 +160,7 @@ class BankAccountsScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          '${accounts.length} active',
+                          '${accounts.length} linked',
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontSize: 11.5,
@@ -312,42 +172,102 @@ class BankAccountsScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Add New Bank Account Banner CTA
+                // Emerald Total Bank Balance Card
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.primaryGradient,
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.24),
+                          blurRadius: 16,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.account_balance_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Combined Account Balance',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                TransactionItem.formatCurrency(totalBalance),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Add New Bank Account CTA Button
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => _showAddBankDialog(context),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => AddBankAccountSheet.show(context),
                       child: Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         decoration: BoxDecoration(
-                          gradient: AppTheme.primaryGradient,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.24),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.28),
+                          ),
                         ),
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               Icons.add_circle_outline_rounded,
-                              color: Colors.white,
+                              color: AppColors.primary,
                               size: 20,
                             ),
                             SizedBox(width: 8),
                             Text(
                               'Add New Bank Account',
                               style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.5,
+                                color: AppColors.primary,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -358,94 +278,183 @@ class BankAccountsScreen extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
-                // Accounts List
+                // Accounts List or Clean Empty State
                 Expanded(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                    itemCount: accounts.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final account = accounts[index];
-                      final matching = provider.transactions.where(
-                        (t) =>
-                            BankAccountOptions.resolveInitial(t.paymentMethod) ==
-                            account,
-                      );
-                      double net = 0;
-                      int count = 0;
-                      for (final tx in matching) {
-                        count++;
-                        net += tx.type == TransactionType.income
-                            ? tx.amount
-                            : -tx.amount;
-                      }
-
-                      return Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: surfaceColor,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Icon(
-                                BankAccountOptions.iconFor(account),
-                                color: AppColors.primary,
-                                size: 22,
-                              ),
+                  child: accounts.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(28),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(18),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        AppColors.primary.withValues(alpha: 0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.account_balance_outlined,
+                                    color: AppColors.primary,
+                                    size: 36,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'No bank accounts added yet',
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Tap "Add New Bank Account" above with your bank name, account name, type, and initial balance.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: mutedColor,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 13),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
+                          itemCount: accounts.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final account = accounts[index];
+                            final currentBal =
+                                provider.currentBalanceFor(account);
+
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: surfaceColor,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    account,
-                                    style: TextStyle(
-                                      color: textColor,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Icon(
+                                      BankAccountTypes.iconFor(
+                                        account.accountType,
+                                      ),
+                                      color: AppColors.primary,
+                                      size: 23,
                                     ),
                                   ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '$count ${count == 1 ? 'transaction' : 'transactions'} • Net ${TransactionItem.formatCurrency(net)}',
-                                    style: TextStyle(
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                account.accountName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: textColor,
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary
+                                                    .withValues(alpha: 0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                account.accountType,
+                                                style: const TextStyle(
+                                                  color: AppColors.primary,
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          account.bankName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: mutedColor,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          'Balance: ${TransactionItem.formatCurrency(currentBal)} (Initial: ${TransactionItem.formatCurrency(account.initialBalance)})',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.primary,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Edit account',
+                                    onPressed: () => AddBankAccountSheet.show(
+                                      context,
+                                      existing: account,
+                                    ),
+                                    icon: Icon(
+                                      Icons.edit_outlined,
                                       color: mutedColor,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
+                                      size: 19,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Remove account',
+                                    onPressed: () =>
+                                        _confirmRemove(context, account),
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: mutedColor,
+                                      size: 20,
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                            if (accounts.length > 1)
-                              IconButton(
-                                tooltip: 'Remove account',
-                                onPressed: () =>
-                                    _confirmRemove(context, account),
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: mutedColor,
-                                  size: 20,
-                                ),
-                              ),
-                          ],
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
               ],
             );

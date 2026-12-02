@@ -651,8 +651,10 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
 
               // Select Bank Account
               BankAccountSelector(
-                selectedAccount:
-                    BankAccountOptions.resolveInitial(_selectedPaymentMethod),
+                selectedAccount: BankAccountOptions.resolveInitial(
+                  _selectedPaymentMethod,
+                  available: context.read<TransactionProvider>().bankAccounts,
+                ),
                 accentColor: _selectedType == TransactionType.income
                     ? AppColors.primary
                     : AppColors.error,

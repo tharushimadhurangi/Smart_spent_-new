@@ -43,6 +43,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     _selectedCategoryId = widget.transaction.categoryId;
     _selectedBankAccount = BankAccountOptions.resolveInitial(
       widget.transaction.paymentMethod,
+      available: context.read<TransactionProvider>().bankAccounts,
     );
     _selectedDate = widget.transaction.date;
   }
