@@ -1,19 +1,12 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/bank_account_model.dart';
 import '../models/transaction_model.dart';
 
 class TransactionStorage {
   static const String _keyPrefix = 'smartspent_transactions_user_';
-  static const String _bankAccountsKeyPrefix = 'smartspent_bank_accounts_user_';
-
-  static const List<String> defaultBankAccounts = [
-    'Sampath Bank',
-    'Commercial Bank',
-    'Bank of Ceylon',
-    'HNB',
-    "People's Bank",
-    'Cash Wallet',
-  ];
+  static const String _bankAccountsKeyPrefix =
+      'smartspent_bank_accounts_v2_user_';
 
   static String _scopedSuffix(String? userId) {
     return (userId != null && userId.trim().isNotEmpty)
@@ -56,33 +49,33 @@ class TransactionStorage {
     await prefs.setString(_storageKey(userId), jsonEncode(jsonList));
   }
 
-  static Future<List<String>> loadBankAccounts({String? userId}) async {
+  static Future<List<BankAccount>> loadBankAccounts({String? userId}) async {
     final prefs = await SharedPreferences.getInstance();
     final jsonStr = prefs.getString(_bankAccountsKey(userId));
 
     if (jsonStr != null && jsonStr.isNotEmpty) {
       try {
         final List<dynamic> decoded = jsonDecode(jsonStr) as List<dynamic>;
-        final accounts = decoded
-            .map((e) => e.toString().trim())
-            .where((e) => e.isNotEmpty)
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .map(BankAccount.fromJson)
+            .where((a) => a.bankName.trim().isNotEmpty)
             .toList();
-        if (accounts.isNotEmpty) {
-          return accounts;
-        }
       } catch (_) {
-        // Fallback to defaults if stored value is invalid
+        return [];
       }
     }
 
-    return List<String>.from(defaultBankAccounts);
+    // Users add their own bank accounts from Menu > Bank Accounts
+    return [];
   }
 
   static Future<void> saveBankAccounts(
-    List<String> accounts, {
+    List<BankAccount> accounts, {
     String? userId,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_bankAccountsKey(userId), jsonEncode(accounts));
+    final jsonList = accounts.map((a) => a.toJson()).toList();
+    await prefs.setString(_bankAccountsKey(userId), jsonEncode(jsonList));
   }
 }

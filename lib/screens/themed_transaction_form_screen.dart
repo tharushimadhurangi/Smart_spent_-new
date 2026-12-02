@@ -29,7 +29,7 @@ class _ThemedTransactionFormScreenState
 
   late bool _isIncome;
   late String _selectedCategoryId;
-  String _selectedBankAccount = BankAccountOptions.accounts.first;
+  String _selectedBankAccount = '';
   DateTime _selectedDate = DateTime.now();
 
   @override
@@ -154,6 +154,23 @@ class _ThemedTransactionFormScreenState
     }
 
     final provider = context.read<TransactionProvider>();
+    final effectiveAccount = _selectedBankAccount.trim().isNotEmpty
+        ? _selectedBankAccount
+        : (provider.bankAccounts.isNotEmpty
+            ? provider.bankAccounts.first.displayLabel
+            : '');
+
+    if (effectiveAccount.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please add and select a bank account first'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final now = DateTime.now();
 
     final item = TransactionItem(
@@ -163,7 +180,7 @@ class _ThemedTransactionFormScreenState
       type: _isIncome ? TransactionType.income : TransactionType.expense,
       categoryId: _selectedCategoryId,
       date: _selectedDate,
-      paymentMethod: _selectedBankAccount,
+      paymentMethod: effectiveAccount,
       createdAt: now,
     );
 

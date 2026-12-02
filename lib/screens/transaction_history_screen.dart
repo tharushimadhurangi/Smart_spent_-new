@@ -216,8 +216,8 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                         (acc) => Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: _buildAccountChip(
-                            acc,
-                            acc,
+                            acc.displayLabel,
+                            acc.displayLabel,
                             surfaceColor,
                             borderColor,
                             textColor,

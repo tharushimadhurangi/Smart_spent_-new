@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import '../models/bank_account_model.dart';
 import '../models/transaction_model.dart';
 import '../services/transaction_storage.dart';
 
@@ -14,8 +15,7 @@ enum TimePeriodFilter {
 
 class TransactionProvider extends ChangeNotifier {
   List<TransactionItem> _transactions = [];
-  List<String> _bankAccounts =
-      List<String>.from(TransactionStorage.defaultBankAccounts);
+  List<BankAccount> _bankAccounts = [];
   bool _isLoading = true;
   double _weeklyBudget = 20000.00;
 
@@ -109,7 +109,25 @@ class TransactionProvider extends ChangeNotifier {
     return list;
   }
 
-  List<String> get bankAccounts => List.unmodifiable(_bankAccounts);
+  List<BankAccount> get bankAccounts => List.unmodifiable(_bankAccounts);
+
+  double currentBalanceFor(BankAccount account) {
+    final label = account.displayLabel.toLowerCase();
+    double balance = account.initialBalance;
+    for (final tx in _transactions) {
+      if (tx.paymentMethod.trim().toLowerCase() == label) {
+        balance += tx.isIncome ? tx.amount : -tx.amount;
+      }
+    }
+    return balance;
+  }
+
+  double get totalBankAccountsBalance {
+    return _bankAccounts.fold<double>(
+      0.0,
+      (sum, acc) => sum + currentBalanceFor(acc),
+    );
+  }
 
   Future<void> _loadFromStorage() async {
     _isLoading = true;
@@ -284,15 +302,22 @@ class TransactionProvider extends ChangeNotifier {
     );
   }
 
-  Future<bool> addBankAccount(String accountName) async {
-    final trimmed = accountName.trim();
-    if (trimmed.isEmpty) return false;
+  Future<bool> addBankAccount(BankAccount account) async {
+    final cleanBank = account.bankName.trim();
+    final cleanName = account.accountName.trim();
+    if (cleanBank.isEmpty) return false;
+
+    final candidate = account.copyWith(
+      bankName: cleanBank,
+      accountName: cleanName.isEmpty ? cleanBank : cleanName,
+    );
+
     final exists = _bankAccounts.any(
-      (a) => a.toLowerCase() == trimmed.toLowerCase(),
+      (a) => a.displayLabel.toLowerCase() == candidate.displayLabel.toLowerCase(),
     );
     if (exists) return false;
 
-    _bankAccounts = [trimmed, ..._bankAccounts];
+    _bankAccounts = [candidate, ..._bankAccounts];
     notifyListeners();
     await TransactionStorage.saveBankAccounts(
       _bankAccounts,
@@ -301,16 +326,28 @@ class TransactionProvider extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> removeBankAccount(String accountName) async {
-    if (_bankAccounts.length <= 1) return false;
-    _bankAccounts =
-        _bankAccounts.where((a) => a != accountName).toList();
+  Future<bool> updateBankAccount(BankAccount updated) async {
+    final index = _bankAccounts.indexWhere((a) => a.id == updated.id);
+    if (index == -1) return false;
+
+    final nextList = List<BankAccount>.from(_bankAccounts);
+    nextList[index] = updated;
+    _bankAccounts = nextList;
     notifyListeners();
     await TransactionStorage.saveBankAccounts(
       _bankAccounts,
       userId: _currentUserId,
     );
     return true;
+  }
+
+  Future<void> removeBankAccount(String accountId) async {
+    _bankAccounts = _bankAccounts.where((a) => a.id != accountId).toList();
+    notifyListeners();
+    await TransactionStorage.saveBankAccounts(
+      _bankAccounts,
+      userId: _currentUserId,
+    );
   }
 
   TransactionItem? getById(String id) {
