@@ -7,11 +7,14 @@ import 'providers/transaction_provider.dart';
 import 'screens/bank_accounts_screen.dart';
 import 'screens/categories_screen.dart';
 import 'screens/transaction_history_screen.dart';
+
 import 'tabs/bills_tab.dart';
 import 'tabs/dashboard_tab.dart';
 import 'tabs/expenses_tab.dart';
 import 'tabs/incomes_tab.dart';
+import 'profile_tab.dart';
 import 'tabs/reports_tab.dart';
+
 import 'theme/app_theme.dart';
 import 'wideget/custom_bottom_nav.dart';
 import 'wideget/smart_spend_logo.dart';
@@ -24,7 +27,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<ScaffoldState> _scaffoldKey =
+      GlobalKey<ScaffoldState>();
+
   int selectedIndex = 0;
 
   bool isLoggingOut = false;
@@ -55,11 +60,7 @@ class _HomePageState extends State<HomePage> {
       ),
 
       // Index 3 - Profile
-      PlaceholderTab(
-        title: 'Profile',
-        icon: Icons.person_outline_rounded,
-        onOpenMenu: _openMenuDrawer,
-      ),
+      const ProfileTab(),
 
       // Index 4 - Reports
       _MenuTabWrapper(
@@ -99,6 +100,7 @@ class _HomePageState extends State<HomePage> {
 
   void _selectTab(int index) {
     if (index < 0 || index >= pages.length) return;
+
     setState(() {
       selectedIndex = index;
     });
@@ -116,6 +118,7 @@ class _HomePageState extends State<HomePage> {
       if (Firebase.apps.isNotEmpty) {
         await FirebaseAuth.instance.signOut();
       }
+
       // AuthGate automatically displays LoginPage.
     } catch (e) {
       debugPrint('Logout error: $e');
@@ -147,7 +150,8 @@ class _HomePageState extends State<HomePage> {
     final borderColor = SmartSpendThemeTokens.border(context);
     final cardSurface = SmartSpendThemeTokens.cardSurface(context);
 
-    // Income & Expense are in Bottom Navigation, so Side Menu holds Home + secondary modules
+    // Income & Expense are in Bottom Navigation.
+    // Side Menu holds Home + secondary modules.
     final mainMenuItems = [
       (0, 'Home', Icons.home_outlined),
       (4, 'Reports', Icons.insert_chart_outlined_rounded),
@@ -164,13 +168,16 @@ class _HomePageState extends State<HomePage> {
         child: Container(
           decoration: BoxDecoration(
             border: Border(
-              right: BorderSide(color: borderColor, width: 1),
+              right: BorderSide(
+                color: borderColor,
+                width: 1,
+              ),
             ),
           ),
           child: SafeArea(
             child: Column(
               children: [
-                // Brand Header with exact SmartSpend Logo (S + mart/pend)
+                // Brand Header
                 const Padding(
                   padding: EdgeInsets.fromLTRB(20, 18, 20, 16),
                   child: Align(
@@ -180,18 +187,28 @@ class _HomePageState extends State<HomePage> {
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Divider(color: borderColor, height: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                  ),
+                  child: Divider(
+                    color: borderColor,
+                    height: 1,
+                  ),
                 ),
+
                 const SizedBox(height: 10),
 
-                // Menu Items + Utility Actions
+                // Menu Items
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                    ),
                     children: [
                       ...mainMenuItems.map((item) {
-                        final isSelected = selectedIndex == item.$1;
+                        final isSelected =
+                            selectedIndex == item.$1;
+
                         return _DrawerNavItem(
                           icon: item.$3,
                           label: item.$2,
@@ -205,57 +222,74 @@ class _HomePageState extends State<HomePage> {
 
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                            vertical: 10, horizontal: 6),
+                          vertical: 10,
+                          horizontal: 6,
+                        ),
                         child: Divider(
                           color: borderColor,
                           height: 1,
                         ),
                       ),
 
+                      // Bank Accounts
                       _DrawerUtilityItem(
                         icon: Icons.account_balance_outlined,
                         label: 'Bank Accounts',
                         onTap: () {
                           Navigator.pop(context);
+
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const BankAccountsScreen(),
+                              builder: (_) =>
+                                  const BankAccountsScreen(),
                             ),
                           );
                         },
                       ),
+
+                      // Transaction History
                       _DrawerUtilityItem(
                         icon: Icons.history_rounded,
                         label: 'Transaction History',
                         onTap: () {
                           Navigator.pop(context);
+
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const TransactionHistoryScreen(),
+                              builder: (_) =>
+                                  const TransactionHistoryScreen(),
                             ),
                           );
                         },
                       ),
+
+                      // Categories
                       _DrawerUtilityItem(
                         icon: Icons.category_outlined,
                         label: 'Categories',
                         onTap: () {
                           Navigator.pop(context);
+
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const CategoriesScreen(),
+                              builder: (_) =>
+                                  const CategoriesScreen(),
                             ),
                           );
                         },
                       ),
+
+                      // Theme Toggle
                       _DrawerUtilityItem(
                         icon: isDark
                             ? Icons.light_mode_outlined
                             : Icons.dark_mode_outlined,
-                        label: isDark ? 'Light Mode' : 'Dark Mode',
+                        label: isDark
+                            ? 'Light Mode'
+                            : 'Dark Mode',
                         onTap: () {
                           AppTheme.toggleTheme();
                         },
@@ -264,9 +298,14 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
 
-                // Bottom Sign Out Card matching AppTheme
+                // Sign Out Card
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    8,
+                    16,
+                    8,
+                  ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -275,13 +314,16 @@ class _HomePageState extends State<HomePage> {
                     decoration: BoxDecoration(
                       color: cardSurface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: borderColor),
+                      border: Border.all(
+                        color: borderColor,
+                      ),
                     ),
                     child: Row(
                       children: [
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Sign Out',
@@ -291,7 +333,9 @@ class _HomePageState extends State<HomePage> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
+
                               const SizedBox(height: 2),
+
                               Text(
                                 provider.currentUserEmail ??
                                     provider.currentUserName,
@@ -305,7 +349,9 @@ class _HomePageState extends State<HomePage> {
                             ],
                           ),
                         ),
+
                         const SizedBox(width: 8),
+
                         GestureDetector(
                           onTap: () {
                             Navigator.pop(context);
@@ -315,7 +361,9 @@ class _HomePageState extends State<HomePage> {
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              color: AppColors.error.withValues(alpha: 0.14),
+                              color: AppColors.error.withValues(
+                                alpha: 0.14,
+                              ),
                               shape: BoxShape.circle,
                             ),
                             child: isLoggingOut
@@ -339,7 +387,10 @@ class _HomePageState extends State<HomePage> {
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10, top: 4),
+                  padding: const EdgeInsets.only(
+                    bottom: 10,
+                    top: 4,
+                  ),
                   child: Text(
                     'Powered by SmartSpend',
                     style: TextStyle(
@@ -359,16 +410,20 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomIndex = selectedIndex < 4 ? selectedIndex : -1;
+
+    final bottomIndex =
+        selectedIndex < 4 ? selectedIndex : -1;
 
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: theme.scaffoldBackgroundColor,
       drawer: _buildSideMenuDrawer(context),
+
       body: IndexedStack(
         index: selectedIndex,
         children: pages,
       ),
+
       bottomNavigationBar: CustomBottomNav(
         selectedIndex: bottomIndex,
         onItemSelected: _selectTab,
@@ -376,6 +431,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
+
+// =====================================
+// MENU TAB WRAPPER
+// =====================================
 
 class _MenuTabWrapper extends StatelessWidget {
   final String title;
@@ -405,7 +464,10 @@ class _MenuTabWrapper extends StatelessWidget {
             const SmartSpendLogo(scale: 0.85),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(title, overflow: TextOverflow.ellipsis),
+              child: Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -414,6 +476,10 @@ class _MenuTabWrapper extends StatelessWidget {
     );
   }
 }
+
+// =====================================
+// DRAWER NAVIGATION ITEM
+// =====================================
 
 class _DrawerNavItem extends StatelessWidget {
   final IconData icon;
@@ -431,37 +497,55 @@ class _DrawerNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark =
+        theme.brightness == Brightness.dark;
+
     final textColor = theme.colorScheme.onSurface;
-    final mutedColor = SmartSpendThemeTokens.muted(context);
+    final mutedColor =
+        SmartSpendThemeTokens.muted(context);
+
     final activeBg = isDark
-        ? theme.colorScheme.primary.withValues(alpha: 0.22)
-        : (theme.navigationBarTheme.indicatorColor ?? const Color(0xFFE5F3E9));
+        ? theme.colorScheme.primary.withValues(
+            alpha: 0.22,
+          )
+        : (theme.navigationBarTheme.indicatorColor ??
+            const Color(0xFFE5F3E9));
+
     final activeColor = theme.colorScheme.primary;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
-        color: isSelected ? activeBg : Colors.transparent,
+        color: isSelected
+            ? activeBg
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
         child: ListTile(
           dense: true,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 2,
+          ),
           leading: Icon(
             icon,
-            color: isSelected ? activeColor : mutedColor,
+            color: isSelected
+                ? activeColor
+                : mutedColor,
             size: 21,
           ),
           title: Text(
             label,
             style: TextStyle(
-              color: isSelected ? activeColor : textColor,
+              color: isSelected
+                  ? activeColor
+                  : textColor,
               fontSize: 14,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+              fontWeight: isSelected
+                  ? FontWeight.bold
+                  : FontWeight.w500,
             ),
           ),
           trailing: isSelected
@@ -481,6 +565,10 @@ class _DrawerNavItem extends StatelessWidget {
   }
 }
 
+// =====================================
+// DRAWER UTILITY ITEM
+// =====================================
+
 class _DrawerUtilityItem extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -496,7 +584,8 @@ class _DrawerUtilityItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textColor = theme.colorScheme.onSurface;
-    final mutedColor = SmartSpendThemeTokens.muted(context);
+    final mutedColor =
+        SmartSpendThemeTokens.muted(context);
 
     return Material(
       color: Colors.transparent,
@@ -506,15 +595,24 @@ class _DrawerUtilityItem extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 2,
+        ),
         leading: Container(
           width: 34,
           height: 34,
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.12),
+            color: theme.colorScheme.primary.withValues(
+              alpha: 0.12,
+            ),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: theme.colorScheme.primary, size: 18),
+          child: Icon(
+            icon,
+            color: theme.colorScheme.primary,
+            size: 18,
+          ),
         ),
         title: Text(
           label,
@@ -524,7 +622,11 @@ class _DrawerUtilityItem extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        trailing: Icon(Icons.chevron_right_rounded, color: mutedColor, size: 18),
+        trailing: Icon(
+          Icons.chevron_right_rounded,
+          color: mutedColor,
+          size: 18,
+        ),
         onTap: onTap,
       ),
     );
@@ -569,7 +671,10 @@ class PlaceholderTab extends StatelessWidget {
             const SmartSpendLogo(scale: 0.85),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(title, overflow: TextOverflow.ellipsis),
+              child: Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -582,7 +687,9 @@ class PlaceholderTab extends StatelessWidget {
               height: 85,
               width: 85,
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                color: theme.colorScheme.primary.withValues(
+                  alpha: 0.12,
+                ),
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(
@@ -591,7 +698,9 @@ class PlaceholderTab extends StatelessWidget {
                 color: theme.colorScheme.primary,
               ),
             ),
+
             const SizedBox(height: 20),
+
             Text(
               '$title Page',
               style: TextStyle(
@@ -600,7 +709,9 @@ class PlaceholderTab extends StatelessWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
+
             const SizedBox(height: 8),
+
             Text(
               'Coming Soon',
               style: TextStyle(
