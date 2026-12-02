@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../auth/login_page.dart';
 
+
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
 

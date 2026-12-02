@@ -143,7 +143,7 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // Navigate to password recovery with the email field prefilled.
+  // Navigate to password recovery with email prefilled
   void forgotPassword() {
     Navigator.push(
       context,
