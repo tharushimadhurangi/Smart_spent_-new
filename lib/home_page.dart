@@ -41,7 +41,6 @@ class _HomePageState extends State<HomePage> {
       // Index 0 - Dashboard
       DashboardTab(
         onNavigateTab: _selectTab,
-        onOpenMenu: _openMenuDrawer,
       ),
 
       // Index 1 - Income
@@ -202,7 +201,6 @@ class _HomePageState extends State<HomePage> {
                           },
                         );
                       }),
-
                       Padding(
                         padding: const EdgeInsets.symmetric(
                             vertical: 10, horizontal: 6),
@@ -211,7 +209,6 @@ class _HomePageState extends State<HomePage> {
                           height: 1,
                         ),
                       ),
-
                       _DrawerUtilityItem(
                         icon: Icons.account_balance_outlined,
                         label: 'Bank Accounts',
@@ -524,7 +521,8 @@ class _DrawerUtilityItem extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        trailing: Icon(Icons.chevron_right_rounded, color: mutedColor, size: 18),
+        trailing:
+            Icon(Icons.chevron_right_rounded, color: mutedColor, size: 18),
         onTap: onTap,
       ),
     );
