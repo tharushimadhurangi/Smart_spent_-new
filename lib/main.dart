@@ -11,6 +11,8 @@ import 'providers/bill_provider.dart';
 import 'pages/onboarding/splash_screen.dart';
 import 'screens/reports_screen.dart';
 
+import 'tabs/goals_tab.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 

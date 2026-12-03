@@ -18,6 +18,7 @@ import 'tabs/reports_tab.dart';
 import 'theme/app_theme.dart';
 import 'wideget/custom_bottom_nav.dart';
 import 'wideget/smart_spend_logo.dart';
+import 'tabs/goals_tab.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -77,11 +78,8 @@ class _HomePageState extends State<HomePage> {
       ),
 
       // Index 6 - Goals
-      PlaceholderTab(
-        title: 'Goals',
-        icon: Icons.flag_outlined,
-        onOpenMenu: _openMenuDrawer,
-      ),
+      const GoalsPage(),
+      
 
       // Index 7 - Warranty
       PlaceholderTab(
