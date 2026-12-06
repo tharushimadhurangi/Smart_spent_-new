@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import '../models/bank_account_model.dart';
+import '../models/category_model.dart';
 import '../models/transaction_model.dart';
 import '../services/transaction_storage.dart';
 
@@ -16,12 +17,15 @@ enum TimePeriodFilter {
 class TransactionProvider extends ChangeNotifier {
   List<TransactionItem> _transactions = [];
   List<BankAccount> _bankAccounts = [];
+  List<TransactionCategory> _customCategories = [];
   bool _isLoading = true;
+  bool _isBalanceVisible = false;
   double _weeklyBudget = 20000.00;
 
   String? _currentUserId;
   String? _currentUserName;
   String? _currentUserEmail;
+  String? _currentUserPhotoUrl;
   StreamSubscription<User?>? _authSub;
 
   TransactionProvider({bool listenToAuth = true}) {
@@ -60,6 +64,7 @@ class TransactionProvider extends ChangeNotifier {
     _currentUserId = user?.uid;
     _currentUserName = user?.displayName;
     _currentUserEmail = user?.email;
+    _currentUserPhotoUrl = user?.photoURL;
   }
 
   @override
@@ -69,9 +74,22 @@ class TransactionProvider extends ChangeNotifier {
   }
 
   bool get isLoading => _isLoading;
+  bool get isBalanceVisible => _isBalanceVisible;
   double get weeklyBudget => _weeklyBudget;
   String? get currentUserId => _currentUserId;
   String? get currentUserEmail => _currentUserEmail;
+  String? get currentUserPhotoUrl => _currentUserPhotoUrl;
+
+  void toggleBalanceVisibility() {
+    _isBalanceVisible = !_isBalanceVisible;
+    notifyListeners();
+  }
+
+  void setBalanceVisible(bool visible) {
+    if (_isBalanceVisible == visible) return;
+    _isBalanceVisible = visible;
+    notifyListeners();
+  }
 
   String get currentUserName {
     final display = _currentUserName?.trim();
@@ -111,6 +129,15 @@ class TransactionProvider extends ChangeNotifier {
 
   List<BankAccount> get bankAccounts => List.unmodifiable(_bankAccounts);
 
+  List<TransactionCategory> get customCategories =>
+      List.unmodifiable(_customCategories);
+
+  List<TransactionCategory> categoriesFor(TransactionType type) {
+    return type == TransactionType.income
+        ? TransactionCategory.incomeCategories
+        : TransactionCategory.expenseCategories;
+  }
+
   double currentBalanceFor(BankAccount account) {
     final label = account.displayLabel.toLowerCase();
     double balance = account.initialBalance;
@@ -120,6 +147,13 @@ class TransactionProvider extends ChangeNotifier {
       }
     }
     return balance;
+  }
+
+  double get initialBankAccountsBalance {
+    return _bankAccounts.fold<double>(
+      0.0,
+      (sum, acc) => sum + acc.initialBalance,
+    );
   }
 
   double get totalBankAccountsBalance {
@@ -140,6 +174,10 @@ class TransactionProvider extends ChangeNotifier {
       _bankAccounts = await TransactionStorage.loadBankAccounts(
         userId: _currentUserId,
       );
+      _customCategories = await TransactionStorage.loadCustomCategories(
+        userId: _currentUserId,
+      );
+      TransactionCategory.setCustomCategories(_customCategories);
     } catch (e) {
       debugPrint('Error loading transactions: $e');
     } finally {
@@ -167,7 +205,7 @@ class TransactionProvider extends ChangeNotifier {
   }
 
   double get availableBalance {
-    return totalIncome - totalExpenses;
+    return initialBankAccountsBalance + totalIncome - totalExpenses;
   }
 
   List<TransactionItem> get incomeTransactions {
@@ -313,7 +351,8 @@ class TransactionProvider extends ChangeNotifier {
     );
 
     final exists = _bankAccounts.any(
-      (a) => a.displayLabel.toLowerCase() == candidate.displayLabel.toLowerCase(),
+      (a) =>
+          a.displayLabel.toLowerCase() == candidate.displayLabel.toLowerCase(),
     );
     if (exists) return false;
 
@@ -330,14 +369,36 @@ class TransactionProvider extends ChangeNotifier {
     final index = _bankAccounts.indexWhere((a) => a.id == updated.id);
     if (index == -1) return false;
 
+    final previousLabel = _bankAccounts[index].displayLabel;
     final nextList = List<BankAccount>.from(_bankAccounts);
     nextList[index] = updated;
     _bankAccounts = nextList;
+
+    // Keep linked transactions attached if the account label was renamed.
+    final nextLabel = updated.displayLabel;
+    var txUpdated = false;
+    if (previousLabel.toLowerCase() != nextLabel.toLowerCase()) {
+      for (var i = 0; i < _transactions.length; i++) {
+        if (_transactions[i].paymentMethod.trim().toLowerCase() ==
+            previousLabel.toLowerCase()) {
+          _transactions[i] =
+              _transactions[i].copyWith(paymentMethod: nextLabel);
+          txUpdated = true;
+        }
+      }
+    }
+
     notifyListeners();
     await TransactionStorage.saveBankAccounts(
       _bankAccounts,
       userId: _currentUserId,
     );
+    if (txUpdated) {
+      await TransactionStorage.saveTransactions(
+        _transactions,
+        userId: _currentUserId,
+      );
+    }
     return true;
   }
 
@@ -346,6 +407,52 @@ class TransactionProvider extends ChangeNotifier {
     notifyListeners();
     await TransactionStorage.saveBankAccounts(
       _bankAccounts,
+      userId: _currentUserId,
+    );
+  }
+
+  Future<TransactionCategory?> addCustomCategory({
+    required String name,
+    required TransactionType type,
+    IconData? icon,
+    Color? color,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return null;
+
+    final existing = categoriesFor(type).any(
+      (c) => c.name.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (existing) return null;
+
+    final category = TransactionCategory(
+      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      name: trimmed,
+      icon: icon ?? TransactionCategory.customIconPalette.first,
+      color: color ??
+          (type == TransactionType.income
+              ? const Color(0xFF16834A)
+              : const Color(0xFFD63737)),
+      type: type,
+      isCustom: true,
+    );
+
+    _customCategories = [..._customCategories, category];
+    TransactionCategory.setCustomCategories(_customCategories);
+    notifyListeners();
+    await TransactionStorage.saveCustomCategories(
+      _customCategories,
+      userId: _currentUserId,
+    );
+    return category;
+  }
+
+  Future<void> removeCustomCategory(String id) async {
+    _customCategories = _customCategories.where((c) => c.id != id).toList();
+    TransactionCategory.setCustomCategories(_customCategories);
+    notifyListeners();
+    await TransactionStorage.saveCustomCategories(
+      _customCategories,
       userId: _currentUserId,
     );
   }

@@ -45,11 +45,12 @@ class TransactionItem {
     final isNegative = val < 0;
     final absVal = val.abs();
 
-    final parts =
-        (showDecimals ? absVal.toStringAsFixed(2) : absVal.round().toString())
-            .split('.');
+    final fixed = absVal.toStringAsFixed(2);
+    final parts = fixed.split('.');
     final integerPart = parts[0];
-    final decimalPart = parts.length > 1 ? parts[1] : '';
+    final rawDecimalPart = parts.length > 1 ? parts[1] : '00';
+    final decimalPart =
+        (showDecimals || rawDecimalPart != '00') ? rawDecimalPart : '';
 
     final buffer = StringBuffer();
     int count = 0;

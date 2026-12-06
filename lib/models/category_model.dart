@@ -11,6 +11,7 @@ class TransactionCategory {
   final IconData icon;
   final Color color;
   final TransactionType type;
+  final bool isCustom;
 
   const TransactionCategory({
     required this.id,
@@ -18,11 +19,27 @@ class TransactionCategory {
     required this.icon,
     required this.color,
     required this.type,
+    this.isCustom = false,
   });
+
+  /// Tree-shake-safe constant icon palette for user-added categories.
+  static const List<IconData> customIconPalette = [
+    Icons.label_rounded,
+    Icons.savings_rounded,
+    Icons.storefront_rounded,
+    Icons.fastfood_rounded,
+    Icons.directions_car_rounded,
+    Icons.home_work_rounded,
+    Icons.flight_rounded,
+    Icons.sports_esports_rounded,
+    Icons.pets_rounded,
+    Icons.movie_rounded,
+    Icons.fitness_center_rounded,
+    Icons.coffee_rounded,
+  ];
 
   // Predefined Categories matching design
   static const List<TransactionCategory> predefinedCategories = [
-    // Categories highlighted in Screen 5
     TransactionCategory(
       id: 'food',
       name: 'Food & Dining',
@@ -59,11 +76,25 @@ class TransactionCategory {
       type: TransactionType.income,
     ),
     TransactionCategory(
+      id: 'business',
+      name: 'Business',
+      icon: Icons.storefront_rounded,
+      color: Color(0xFF16A34A), // Emerald
+      type: TransactionType.income,
+    ),
+    TransactionCategory(
       id: 'others',
-      name: 'Others',
+      name: 'Other',
       icon: Icons.more_horiz_rounded,
       color: Color(0xFFA855F7), // Purple
       type: TransactionType.expense,
+    ),
+    TransactionCategory(
+      id: 'other_income',
+      name: 'Other Income',
+      icon: Icons.account_balance_wallet_rounded,
+      color: Color(0xFF14B8A6), // Teal
+      type: TransactionType.income,
     ),
     TransactionCategory(
       id: 'gift',
@@ -81,16 +112,23 @@ class TransactionCategory {
     ),
     TransactionCategory(
       id: 'investments',
-      name: 'Investments',
+      name: 'Investment',
       icon: Icons.trending_up_rounded,
       color: Color(0xFF0284C7), // Sky Blue
       type: TransactionType.income,
     ),
     TransactionCategory(
       id: 'health',
-      name: 'Healthcare',
+      name: 'Health',
       icon: Icons.medical_services_rounded,
       color: Color(0xFFEF4444), // Red
+      type: TransactionType.expense,
+    ),
+    TransactionCategory(
+      id: 'entertainment',
+      name: 'Entertainment',
+      icon: Icons.movie_rounded,
+      color: Color(0xFFF59E0B), // Amber
       type: TransactionType.expense,
     ),
     TransactionCategory(
@@ -102,24 +140,70 @@ class TransactionCategory {
     ),
   ];
 
-  static List<TransactionCategory> get incomeCategories => predefinedCategories
-      .where((c) => c.type == TransactionType.income)
-      .toList();
+  static List<TransactionCategory> _customCategories = [];
 
-  static List<TransactionCategory> get expenseCategories => predefinedCategories
-      .where((c) => c.type == TransactionType.expense)
-      .toList();
+  static void setCustomCategories(List<TransactionCategory> custom) {
+    _customCategories = List<TransactionCategory>.from(custom);
+  }
 
-  static List<TransactionCategory> get allCategories => predefinedCategories;
+  static List<TransactionCategory> get customCategories =>
+      List.unmodifiable(_customCategories);
 
-  static TransactionCategory getById(String id,
-      [TransactionType? fallbackType]) {
-    final found = predefinedCategories.where((c) => c.id == id);
+  static List<TransactionCategory> get incomeCategories => [
+        ...predefinedCategories.where((c) => c.type == TransactionType.income),
+        ..._customCategories.where((c) => c.type == TransactionType.income),
+      ];
+
+  static List<TransactionCategory> get expenseCategories => [
+        ...predefinedCategories.where((c) => c.type == TransactionType.expense),
+        ..._customCategories.where((c) => c.type == TransactionType.expense),
+      ];
+
+  static List<TransactionCategory> get allCategories => [
+        ...predefinedCategories,
+        ..._customCategories,
+      ];
+
+  static TransactionCategory getById(
+    String id, [
+    TransactionType? fallbackType,
+  ]) {
+    final found = allCategories.where((c) => c.id == id);
     if (found.isNotEmpty) return found.first;
 
     if (fallbackType == TransactionType.income) {
       return incomeCategories.first;
     }
     return expenseCategories.first;
+  }
+
+  Map<String, dynamic> toJson() {
+    final iconIdx = customIconPalette.indexOf(icon);
+    return {
+      'id': id,
+      'name': name,
+      'iconIndex': iconIdx >= 0 ? iconIdx : 0,
+      'colorValue': color.toARGB32(),
+      'type': type == TransactionType.income ? 'income' : 'expense',
+    };
+  }
+
+  factory TransactionCategory.fromJson(Map<String, dynamic> json) {
+    final rawIdx = (json['iconIndex'] as num?)?.toInt() ?? 0;
+    final safeIdx =
+        (rawIdx >= 0 && rawIdx < customIconPalette.length) ? rawIdx : 0;
+    final isInc = json['type'] == 'income';
+    final colorVal = (json['colorValue'] as num?)?.toInt() ??
+        (isInc ? 0xFF16834A : 0xFFD63737);
+
+    return TransactionCategory(
+      id: json['id']?.toString() ??
+          'custom_${DateTime.now().millisecondsSinceEpoch}',
+      name: json['name']?.toString() ?? 'Custom',
+      icon: customIconPalette[safeIdx],
+      color: Color(colorVal),
+      type: isInc ? TransactionType.income : TransactionType.expense,
+      isCustom: true,
+    );
   }
 }
