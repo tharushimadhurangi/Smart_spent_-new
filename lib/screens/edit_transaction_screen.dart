@@ -7,6 +7,7 @@ import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_theme.dart';
 import '../wideget/bank_account_selector.dart';
+import '../wideget/category_selector_strip.dart';
 import '../wideget/smart_spend_logo.dart';
 
 class EditTransactionScreen extends StatefulWidget {
@@ -114,7 +115,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       title: _titleController.text.trim(),
       amount: amount,
       categoryId: _selectedCategoryId,
-      paymentMethod: _selectedBankAccount,
+      paymentMethod: _selectedBankAccount.trim().isEmpty
+          ? 'Cash Wallet'
+          : _selectedBankAccount.trim(),
       date: _selectedDate,
       notes: _notesController.text.trim(),
     );
@@ -153,7 +156,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     );
 
     if (confirmed == true && mounted) {
-      context.read<TransactionProvider>().deleteTransaction(widget.transaction.id);
+      context
+          .read<TransactionProvider>()
+          .deleteTransaction(widget.transaction.id);
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -173,12 +178,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     final borderColor = SmartSpendThemeTokens.border(context);
 
     final accentColor = _isIncome ? AppColors.primary : AppColors.error;
-    final categories = _isIncome
-        ? TransactionCategory.incomeCategories
-        : TransactionCategory.expenseCategories;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: SmartSpendThemeTokens.pageBackground(context),
       body: SafeArea(
         child: Column(
           children: [
@@ -376,84 +378,16 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
                       const SizedBox(height: 20),
 
-                      // Category Horizontal Icon Cards
-                      Text(
-                        'Category',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 82,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: categories.length,
-                          separatorBuilder: (context, index) => const SizedBox(width: 10),
-                          itemBuilder: (context, index) {
-                            final cat = categories[index];
-                            final selected = cat.id == _selectedCategoryId;
-                            return Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(18),
-                                onTap: () {
-                                  setState(() {
-                                    _selectedCategoryId = cat.id;
-                                  });
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  width: 82,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? accentColor.withValues(alpha: 0.13)
-                                        : surfaceColor,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color:
-                                          selected ? accentColor : borderColor,
-                                      width: selected ? 1.6 : 1,
-                                    ),
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        cat.icon,
-                                        size: 23,
-                                        color: selected
-                                            ? accentColor
-                                            : cat.color,
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        cat.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: selected
-                                              ? accentColor
-                                              : textColor,
-                                          fontSize: 11.5,
-                                          fontWeight: selected
-                                              ? FontWeight.w800
-                                              : FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      // Category Horizontal Selector with + Add Category trigger
+                      CategorySelectorStrip(
+                        isIncome: _isIncome,
+                        selectedCategoryId: _selectedCategoryId,
+                        accentColor: accentColor,
+                        onSelected: (catId) {
+                          setState(() {
+                            _selectedCategoryId = catId;
+                          });
+                        },
                       ),
 
                       const SizedBox(height: 18),

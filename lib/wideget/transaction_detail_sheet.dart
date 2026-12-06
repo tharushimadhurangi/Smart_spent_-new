@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../models/category_model.dart';
 import '../providers/transaction_provider.dart';
-import '../screens/transaction_form_sheet.dart';
+import '../screens/edit_transaction_screen.dart';
 import '../theme/app_theme.dart';
 
 class TransactionDetailSheet extends StatelessWidget {
@@ -241,7 +241,9 @@ class TransactionDetailSheet extends StatelessWidget {
                   icon: Icons.account_balance_rounded,
                   iconColor: AppColors.primary,
                   label: 'Bank Account',
-                  value: transaction.paymentMethod,
+                  value: transaction.paymentMethod.trim().isEmpty
+                      ? 'Cash Wallet'
+                      : transaction.paymentMethod,
                   textColor: textColor,
                   mutedColor: mutedColor,
                 ),
@@ -269,10 +271,13 @@ class TransactionDetailSheet extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () {
-                    Navigator.pop(context); // Close detail sheet
-                    TransactionFormSheet.show(
-                      context,
-                      existingTransaction: transaction,
+                    final navigator = Navigator.of(context);
+                    navigator.pop(); // Close detail sheet
+                    navigator.push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            EditTransactionScreen(transaction: transaction),
+                      ),
                     );
                   },
                   icon: const Icon(Icons.edit_outlined, size: 18),

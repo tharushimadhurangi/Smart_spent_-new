@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/bank_account_model.dart';
+import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_theme.dart';
 import 'add_bank_account_dialog.dart';
@@ -74,65 +75,35 @@ class BankAccountSelector extends StatelessWidget {
     final surfaceColor = SmartSpendThemeTokens.cardSurface(context);
     final borderColor = SmartSpendThemeTokens.border(context);
 
-    final accounts = context.watch<TransactionProvider>().bankAccounts;
+    final provider = context.watch<TransactionProvider>();
+    final accounts = provider.bankAccounts;
+    final hideBalance = !provider.isBalanceVisible;
+    final hasCashWalletAccount = accounts.any(
+      (a) => a.displayLabel.toLowerCase() == 'cash wallet',
+    );
+    final isCashWalletSelected = selectedAccount.trim().isEmpty ||
+        selectedAccount.trim().toLowerCase() == 'cash wallet';
     final hasLegacyValue = selectedAccount.trim().isNotEmpty &&
+        selectedAccount.trim().toLowerCase() != 'cash wallet' &&
         !accounts.any((a) => a.displayLabel == selectedAccount);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.account_balance_rounded,
-                  size: 16,
-                  color: accentColor,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+            Icon(
+              Icons.account_balance_rounded,
+              size: 16,
+              color: accentColor,
             ),
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => _openAddSheet(context),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.add_rounded,
-                      size: 14,
-                      color: AppColors.primary,
-                    ),
-                    SizedBox(width: 3),
-                    Text(
-                      'Add Account',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: textColor,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -145,7 +116,10 @@ class BankAccountSelector extends StatelessWidget {
             decoration: BoxDecoration(
               color: surfaceColor,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor),
+              border: Border.all(
+                color: accentColor.withValues(alpha: 0.45),
+                width: 1.3,
+              ),
             ),
             child: Row(
               children: [
@@ -153,12 +127,12 @@ class BankAccountSelector extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: accentColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: const Icon(
-                    Icons.account_balance_outlined,
-                    color: AppColors.primary,
+                  child: Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: accentColor,
                     size: 19,
                   ),
                 ),
@@ -168,16 +142,16 @@ class BankAccountSelector extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'No bank accounts added yet',
+                        'Cash Wallet',
                         style: TextStyle(
                           color: textColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Add a bank account from Menu > Bank Accounts or right here',
+                        'Default wallet • Updates Available Balance',
                         style: TextStyle(
                           color: mutedColor,
                           fontSize: 11,
@@ -187,13 +161,18 @@ class BankAccountSelector extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton(
+                ElevatedButton.icon(
                   onPressed: () => _openAddSheet(context),
+                  icon: const Icon(Icons.add_rounded, size: 15),
+                  label: const Text(
+                    'Add Bank Account',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
+                      horizontal: 11,
                       vertical: 8,
                     ),
                     minimumSize: Size.zero,
@@ -201,10 +180,6 @@ class BankAccountSelector extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                  ),
-                  child: const Text(
-                    'Add',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
@@ -218,6 +193,11 @@ class BankAccountSelector extends StatelessWidget {
               ...accounts.map((account) {
                 final labelValue = account.displayLabel;
                 final isSelected = labelValue == selectedAccount;
+                final balanceText = hideBalance
+                    ? 'Rs ••••••'
+                    : TransactionItem.formatCurrency(
+                        provider.currentBalanceFor(account),
+                      );
 
                 return Material(
                   color: Colors.transparent,
@@ -271,6 +251,17 @@ class BankAccountSelector extends StatelessWidget {
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
+                              const SizedBox(height: 1),
+                              Text(
+                                balanceText,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? accentColor
+                                      : AppColors.primary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ],
                           ),
                           if (isSelected) ...[
@@ -287,6 +278,58 @@ class BankAccountSelector extends StatelessWidget {
                   ),
                 );
               }),
+              if (accounts.isNotEmpty && !hasCashWalletAccount)
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => onSelected('Cash Wallet'),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isCashWalletSelected
+                            ? accentColor.withValues(alpha: 0.13)
+                            : surfaceColor,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isCashWalletSelected
+                              ? accentColor
+                              : borderColor,
+                          width: isCashWalletSelected ? 1.6 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.account_balance_wallet_rounded,
+                            size: 15,
+                            color: isCashWalletSelected
+                                ? accentColor
+                                : mutedColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Cash Wallet',
+                            style: TextStyle(
+                              color: isCashWalletSelected
+                                  ? accentColor
+                                  : textColor,
+                              fontSize: 12,
+                              fontWeight: isCashWalletSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (hasLegacyValue)
                 Material(
                   color: Colors.transparent,
@@ -325,6 +368,45 @@ class BankAccountSelector extends StatelessWidget {
                     ),
                   ),
                 ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _openAddSheet(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          size: 15,
+                          color: AppColors.primary,
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Add Bank Account',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
       ],

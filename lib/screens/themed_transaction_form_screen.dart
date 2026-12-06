@@ -7,10 +7,11 @@ import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_theme.dart';
 import '../wideget/bank_account_selector.dart';
+import '../wideget/category_selector_strip.dart';
 import '../wideget/smart_spend_logo.dart';
 
-/// Shared modern Add Income / Add Expense screen inspired by clean fintech
-/// transaction entry UX, strictly styled in SmartSpend's Green & White AppTheme.
+/// Shared modern Add Income / Add Expense screen without an on-screen keypad,
+/// styled in SmartSpend's Green & White theme with Bills/Reports background.
 class ThemedTransactionFormScreen extends StatefulWidget {
   final bool isIncome;
 
@@ -26,6 +27,7 @@ class _ThemedTransactionFormScreenState
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
+  final _notesController = TextEditingController();
 
   late bool _isIncome;
   late String _selectedCategoryId;
@@ -55,6 +57,7 @@ class _ThemedTransactionFormScreenState
   void dispose() {
     _titleController.dispose();
     _amountController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -63,37 +66,6 @@ class _ThemedTransactionFormScreenState
     setState(() {
       _isIncome = toIncome;
       _selectedCategoryId = _defaultCategoryFor(toIncome);
-    });
-  }
-
-  void _onKeypadTap(String key) {
-    final current = _amountController.text;
-    String next = current;
-
-    if (key == 'BACK') {
-      if (current.isNotEmpty) {
-        next = current.substring(0, current.length - 1);
-      }
-    } else if (key == '.') {
-      if (!current.contains('.')) {
-        next = current.isEmpty ? '0.' : '$current.';
-      }
-    } else {
-      if (current.contains('.')) {
-        final decimals = current.split('.').last;
-        if (decimals.length >= 2) return;
-      }
-      if (current == '0') {
-        next = key;
-      } else if (current.length < 10) {
-        next = '$current$key';
-      }
-    }
-
-    setState(() {
-      _amountController.text = next;
-      _amountController.selection =
-          TextSelection.collapsed(offset: next.length);
     });
   }
 
@@ -136,7 +108,9 @@ class _ThemedTransactionFormScreenState
     final isToday =
         date.year == now.year && date.month == now.month && date.day == now.day;
     final mon = months[date.month - 1];
-    return isToday ? 'Today, $mon ${date.day}' : '$mon ${date.day}, ${date.year}';
+    return isToday
+        ? 'Today, $mon ${date.day}'
+        : '$mon ${date.day}, ${date.year}';
   }
 
   void _submit() {
@@ -154,24 +128,12 @@ class _ThemedTransactionFormScreenState
     }
 
     final provider = context.read<TransactionProvider>();
-    final effectiveAccount = _selectedBankAccount.trim().isNotEmpty
-        ? _selectedBankAccount
-        : (provider.bankAccounts.isNotEmpty
-            ? provider.bankAccounts.first.displayLabel
-            : '');
-
-    if (effectiveAccount.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please add and select a bank account first'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
+    final effectiveAccount = _selectedBankAccount.trim().isEmpty
+        ? 'Cash Wallet'
+        : _selectedBankAccount.trim();
 
     final now = DateTime.now();
+    final notesText = _notesController.text.trim();
 
     final item = TransactionItem(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -181,6 +143,7 @@ class _ThemedTransactionFormScreenState
       categoryId: _selectedCategoryId,
       date: _selectedDate,
       paymentMethod: effectiveAccount,
+      notes: notesText.isEmpty ? null : notesText,
       createdAt: now,
     );
 
@@ -189,9 +152,13 @@ class _ThemedTransactionFormScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          _isIncome
-              ? 'Income saved (${item.formattedAmount})'
-              : 'Expense saved (${item.formattedAmount})',
+          effectiveAccount.isNotEmpty
+              ? (_isIncome
+                  ? 'Income saved to $effectiveAccount (${item.formattedAmount})'
+                  : 'Expense deducted from $effectiveAccount (${item.formattedAmount})')
+              : (_isIncome
+                  ? 'Income saved (${item.formattedAmount})'
+                  : 'Expense saved (${item.formattedAmount})'),
         ),
         backgroundColor: _isIncome ? AppColors.primary : AppColors.error,
         behavior: SnackBarBehavior.floating,
@@ -205,18 +172,16 @@ class _ThemedTransactionFormScreenState
     final mutedColor = SmartSpendThemeTokens.muted(context);
     final surfaceColor = SmartSpendThemeTokens.cardSurface(context);
     final borderColor = SmartSpendThemeTokens.border(context);
+    final bgColor = SmartSpendThemeTokens.pageBackground(context);
 
     final accentColor = _isIncome ? AppColors.primary : AppColors.error;
-    final categories = _isIncome
-        ? TransactionCategory.incomeCategories
-        : TransactionCategory.expenseCategories;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: bgColor,
       body: SafeArea(
         child: Column(
           children: [
-            // Top bar: Back + SmartSpendLogo on LEFT, Add badge on RIGHT
+            // Top bar: Back + SmartSpendLogo on LEFT, badge on RIGHT
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: Row(
@@ -273,7 +238,7 @@ class _ThemedTransactionFormScreenState
 
             // Segmented Expense | Income toggle pill
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
@@ -287,7 +252,6 @@ class _ThemedTransactionFormScreenState
                       label: 'Expense',
                       selected: !_isIncome,
                       activeColor: AppColors.error,
-                      textColor: textColor,
                       mutedColor: mutedColor,
                       onTap: () => _switchType(false),
                     ),
@@ -295,7 +259,6 @@ class _ThemedTransactionFormScreenState
                       label: 'Income',
                       selected: _isIncome,
                       activeColor: AppColors.primary,
-                      textColor: textColor,
                       mutedColor: mutedColor,
                       onTap: () => _switchType(true),
                     ),
@@ -304,33 +267,33 @@ class _ThemedTransactionFormScreenState
               ),
             ),
 
-            // Scrollable form body
+            // Scrollable form body (native keyboard input, no on-screen keypad)
             Expanded(
               child: Form(
                 key: _formKey,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Hero Rs Amount display + keyboard editable field
+                      // Hero Amount Card with Quick Amount Pills
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
                         decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.06),
+                          color: surfaceColor,
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(
-                            color: accentColor.withValues(alpha: 0.22),
+                            color: accentColor.withValues(alpha: 0.35),
+                            width: 1.3,
                           ),
                         ),
                         child: Column(
                           children: [
                             Text(
-                              _isIncome ? 'Income Amount' : 'Expense Amount',
+                              _isIncome
+                                  ? 'Income Amount (LKR)'
+                                  : 'Expense Amount (LKR)',
                               style: TextStyle(
                                 color: mutedColor,
                                 fontSize: 12,
@@ -338,71 +301,75 @@ class _ThemedTransactionFormScreenState
                                 letterSpacing: 0.3,
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  'Rs ',
-                                  style: TextStyle(
-                                    color: accentColor,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                IntrinsicWidth(
-                                  child: TextFormField(
-                                    controller: _amountController,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.allow(
-                                        RegExp(r'^\d*\.?\d{0,2}'),
-                                      ),
-                                    ],
-                                    textAlign: TextAlign.center,
+                            const SizedBox(height: 8),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    'Rs ',
                                     style: TextStyle(
-                                      color: textColor,
-                                      fontSize: 38,
-                                      fontWeight: FontWeight.w900,
-                                      height: 1.1,
+                                      color: accentColor,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
                                     ),
-                                    decoration: InputDecoration(
-                                      hintText: '0',
-                                      hintStyle: TextStyle(
-                                        color: mutedColor.withValues(alpha: 0.6),
+                                  ),
+                                  IntrinsicWidth(
+                                    child: TextFormField(
+                                      controller: _amountController,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(
+                                          RegExp(r'^\d*\.?\d{0,2}'),
+                                        ),
+                                      ],
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: textColor,
                                         fontSize: 38,
                                         fontWeight: FontWeight.w900,
+                                        height: 1.1,
                                       ),
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      errorBorder: InputBorder.none,
-                                      focusedErrorBorder: InputBorder.none,
-                                      filled: false,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.zero,
+                                      decoration: InputDecoration(
+                                        hintText: '0.00',
+                                        hintStyle: TextStyle(
+                                          color:
+                                              mutedColor.withValues(alpha: 0.5),
+                                          fontSize: 36,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        errorBorder: InputBorder.none,
+                                        focusedErrorBorder: InputBorder.none,
+                                        filled: false,
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                      validator: (value) {
+                                        if (value == null ||
+                                            value.trim().isEmpty) {
+                                          return 'Enter amount';
+                                        }
+                                        final parsed = double.tryParse(
+                                          value.replaceAll(',', ''),
+                                        );
+                                        if (parsed == null || parsed <= 0) {
+                                          return 'Invalid amount';
+                                        }
+                                        return null;
+                                      },
                                     ),
-                                    onChanged: (_) => setState(() {}),
-                                    validator: (value) {
-                                      if (value == null || value.trim().isEmpty) {
-                                        return 'Enter amount';
-                                      }
-                                      final parsed = double.tryParse(
-                                        value.replaceAll(',', ''),
-                                      );
-                                      if (parsed == null || parsed <= 0) {
-                                        return 'Invalid amount';
-                                      }
-                                      return null;
-                                    },
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -410,102 +377,16 @@ class _ThemedTransactionFormScreenState
 
                       const SizedBox(height: 18),
 
-                      // Category Horizontal Icon Cards
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Category',
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            '${categories.length} categories',
-                            style: TextStyle(
-                              color: mutedColor,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 82,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: categories.length,
-                          separatorBuilder: (context, index) => const SizedBox(width: 10),
-                          itemBuilder: (context, index) {
-                            final cat = categories[index];
-                            final selected = cat.id == _selectedCategoryId;
-                            return Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(18),
-                                onTap: () {
-                                  setState(() {
-                                    _selectedCategoryId = cat.id;
-                                  });
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  width: 82,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? accentColor.withValues(alpha: 0.13)
-                                        : surfaceColor,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color:
-                                          selected ? accentColor : borderColor,
-                                      width: selected ? 1.6 : 1,
-                                    ),
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        cat.icon,
-                                        size: 23,
-                                        color: selected
-                                            ? accentColor
-                                            : cat.color,
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        cat.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: selected
-                                              ? accentColor
-                                              : textColor,
-                                          fontSize: 11.5,
-                                          fontWeight: selected
-                                              ? FontWeight.w800
-                                              : FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
+                      // Title & Date section
+                      Text(
+                        'Details & Date',
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-
-                      const SizedBox(height: 16),
-
-                      // Compact Note/Title + Date Pill Row
+                      const SizedBox(height: 10),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -519,9 +400,10 @@ class _ThemedTransactionFormScreenState
                                 fontWeight: FontWeight.w600,
                               ),
                               decoration: InputDecoration(
+                                fillColor: surfaceColor,
                                 hintText: _isIncome
-                                    ? 'Add title / note...'
-                                    : 'Add title / note...',
+                                    ? 'e.g., Monthly Salary'
+                                    : 'e.g., Grocery Shopping',
                                 prefixIcon: Icon(
                                   Icons.edit_outlined,
                                   size: 19,
@@ -534,7 +416,7 @@ class _ThemedTransactionFormScreenState
                               ),
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Enter a note or title';
+                                  return 'Enter a title';
                                 }
                                 return null;
                               },
@@ -588,7 +470,21 @@ class _ThemedTransactionFormScreenState
                         ],
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
+
+                      // Category Horizontal Selector with + Add Category trigger
+                      CategorySelectorStrip(
+                        isIncome: _isIncome,
+                        selectedCategoryId: _selectedCategoryId,
+                        accentColor: accentColor,
+                        onSelected: (catId) {
+                          setState(() {
+                            _selectedCategoryId = catId;
+                          });
+                        },
+                      ),
+
+                      const SizedBox(height: 18),
 
                       // Select Bank Account
                       BankAccountSelector(
@@ -601,14 +497,30 @@ class _ThemedTransactionFormScreenState
                         },
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
 
-                      // Clean 3x4 Numeric Keypad
-                      _buildKeypad(
-                        surfaceColor: surfaceColor,
-                        borderColor: borderColor,
-                        textColor: textColor,
-                        accentColor: accentColor,
+                      // Notes (Optional)
+                      Text(
+                        'Notes (Optional)',
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _notesController,
+                        maxLines: 2,
+                        style: TextStyle(color: textColor, fontSize: 14),
+                        decoration: InputDecoration(
+                          fillColor: surfaceColor,
+                          hintText: 'Add optional details or remarks...',
+                          prefixIcon: Icon(
+                            Icons.notes_rounded,
+                            color: mutedColor,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -680,7 +592,6 @@ class _ThemedTransactionFormScreenState
     required String label,
     required bool selected,
     required Color activeColor,
-    required Color textColor,
     required Color mutedColor,
     required VoidCallback onTap,
   }) {
@@ -712,71 +623,6 @@ class _ThemedTransactionFormScreenState
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildKeypad({
-    required Color surfaceColor,
-    required Color borderColor,
-    required Color textColor,
-    required Color accentColor,
-  }) {
-    const rows = [
-      ['1', '2', '3'],
-      ['4', '5', '6'],
-      ['7', '8', '9'],
-      ['.', '0', 'BACK'],
-    ];
-
-    return Column(
-      children: rows.map((row) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            children: row.map((key) {
-              final isBack = key == 'BACK';
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => _onKeypadTap(key),
-                      child: Container(
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: isBack
-                              ? accentColor.withValues(alpha: 0.08)
-                              : surfaceColor,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Center(
-                          child: isBack
-                              ? Icon(
-                                  Icons.backspace_outlined,
-                                  size: 19,
-                                  color: accentColor,
-                                )
-                              : Text(
-                                  key,
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        );
-      }).toList(),
     );
   }
 }

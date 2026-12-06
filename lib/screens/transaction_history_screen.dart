@@ -19,7 +19,7 @@ class TransactionHistoryScreen extends StatefulWidget {
 
 class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   String _filterType = 'all'; // 'all', 'income', 'expense'
-  String _selectedAccount = 'all';
+  TimePeriodFilter _selectedPeriod = TimePeriodFilter.allTime;
   final _searchController = TextEditingController();
   bool _isSearching = false;
 
@@ -27,6 +27,19 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  String _periodLabel(TimePeriodFilter period) {
+    switch (period) {
+      case TimePeriodFilter.today:
+        return 'Today';
+      case TimePeriodFilter.thisWeek:
+        return 'This Week';
+      case TimePeriodFilter.thisMonth:
+        return 'This Month';
+      case TimePeriodFilter.allTime:
+        return 'All Dates';
+    }
   }
 
   @override
@@ -37,23 +50,23 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     final borderColor = SmartSpendThemeTokens.border(context);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: SmartSpendThemeTokens.pageBackground(context),
       body: SafeArea(
         child: Consumer<TransactionProvider>(
           builder: (context, provider, _) {
             final query = _searchController.text.trim().toLowerCase();
-            final filtered = provider.transactions.where((item) {
+            final periodFiltered = provider.filterByPeriod(
+              provider.transactions,
+              _selectedPeriod,
+            );
+
+            final filtered = periodFiltered.where((item) {
               if (_filterType == 'income' &&
                   item.type != TransactionType.income) {
                 return false;
               }
               if (_filterType == 'expense' &&
                   item.type != TransactionType.expense) {
-                return false;
-              }
-              if (_selectedAccount != 'all' &&
-                  BankAccountOptions.resolveInitial(item.paymentMethod) !=
-                      _selectedAccount) {
                 return false;
               }
               if (query.isNotEmpty) {
@@ -197,34 +210,56 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
 
                 const SizedBox(height: 10),
 
-                // Bank Account Filter Strip
+                // Date Filter Strip (All Dates / Today / This Week / This Month)
                 SizedBox(
                   height: 36,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    children: [
-                      _buildAccountChip(
-                        'all',
-                        'All Accounts',
-                        surfaceColor,
-                        borderColor,
-                        textColor,
-                      ),
-                      const SizedBox(width: 8),
-                      ...provider.bankAccounts.map(
-                        (acc) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: _buildAccountChip(
-                            acc.displayLabel,
-                            acc.displayLabel,
-                            surfaceColor,
-                            borderColor,
-                            textColor,
+                    children: TimePeriodFilter.values.map((period) {
+                      final selected = _selectedPeriod == period;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () => setState(() {
+                              _selectedPeriod = period;
+                            }),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppColors.primary.withValues(alpha: 0.14)
+                                    : surfaceColor,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: selected
+                                      ? AppColors.primary
+                                      : borderColor,
+                                ),
+                              ),
+                              child: Text(
+                                _periodLabel(period),
+                                style: TextStyle(
+                                  color: selected
+                                      ? AppColors.primary
+                                      : textColor,
+                                  fontSize: 11.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      );
+                    }).toList(),
                   ),
                 ),
 
@@ -272,7 +307,8 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                               const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final item = filtered[index];
-                            final isIncome = item.type == TransactionType.income;
+                            final isIncome =
+                                item.type == TransactionType.income;
                             final itemColor =
                                 isIncome ? AppColors.success : AppColors.error;
                             final cat = item.category;
@@ -338,43 +374,45 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                                                   fontSize: 11.5,
                                                 ),
                                               ),
-                                              const SizedBox(height: 6),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 3,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: itemColor.withValues(
-                                                    alpha: 0.1,
+                                              if (account.isNotEmpty) ...[
+                                                const SizedBox(height: 6),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3,
                                                   ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      BankAccountOptions
-                                                          .iconFor(account),
-                                                      size: 11,
-                                                      color: itemColor,
+                                                  decoration: BoxDecoration(
+                                                    color: itemColor.withValues(
+                                                      alpha: 0.1,
                                                     ),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      account,
-                                                      style: TextStyle(
+                                                    borderRadius:
+                                                        BorderRadius.circular(8),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        BankAccountOptions
+                                                            .iconFor(account),
+                                                        size: 11,
                                                         color: itemColor,
-                                                        fontSize: 10.5,
-                                                        fontWeight:
-                                                            FontWeight.w700,
                                                       ),
-                                                    ),
-                                                  ],
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        account,
+                                                        style: TextStyle(
+                                                          color: itemColor,
+                                                          fontSize: 10.5,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
+                                              ],
                                             ],
                                           ),
                                         ),
@@ -466,7 +504,9 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _filterType = value),
+          onTap: () => setState(() {
+            _filterType = value;
+          }),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 9),
             decoration: BoxDecoration(
@@ -485,56 +525,6 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAccountChip(
-    String value,
-    String label,
-    Color surfaceColor,
-    Color borderColor,
-    Color textColor,
-  ) {
-    final selected = _selectedAccount == value;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => setState(() => _selectedAccount = value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.primary.withValues(alpha: 0.14)
-                : surfaceColor,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? AppColors.primary : borderColor,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                value == 'all'
-                    ? Icons.account_balance_rounded
-                    : BankAccountOptions.iconFor(value),
-                size: 13,
-                color: selected ? AppColors.primary : textColor,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? AppColors.primary : textColor,
-                  fontSize: 11.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                ),
-              ),
-            ],
           ),
         ),
       ),
