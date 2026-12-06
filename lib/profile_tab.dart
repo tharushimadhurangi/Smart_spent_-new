@@ -1,9 +1,21 @@
-
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+
+import 'providers/transaction_provider.dart';
+import 'theme/app_theme.dart';
 
 class ProfileTab extends StatelessWidget {
-  const ProfileTab({super.key});
+  final bool showHeader;
+  final VoidCallback? onLogout;
+
+  const ProfileTab({
+    super.key,
+    this.showHeader = true,
+    this.onLogout,
+  });
 
   static const Color green = Color(0xFF087A3D);
   static const Color darkGreen = Color(0xFF075D32);
@@ -14,14 +26,19 @@ class ProfileTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<TransactionProvider>();
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: isDark ? theme.scaffoldBackgroundColor : background,
       body: SafeArea(
+        top: showHeader,
         child: SingleChildScrollView(
           child: Column(
             children: [
-              _buildHeader(context),
-              _buildProfileInfo(),
+              if (showHeader) _buildHeader(context),
+              _buildProfileInfo(provider),
               _buildProfileMenu(context),
               _buildLogoutButton(context),
               const SizedBox(height: 25),
@@ -97,8 +114,12 @@ class ProfileTab extends StatelessWidget {
     );
   }
 
-  // Profile information
-  Widget _buildProfileInfo() {
+  // Profile information connected to actual logged-in Firebase user
+  Widget _buildProfileInfo(TransactionProvider provider) {
+    final userName = provider.currentUserName;
+    final userEmail = provider.currentUserEmail ?? 'Not signed in with email';
+    final photoUrl = provider.currentUserPhotoUrl;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 25),
       child: Column(
@@ -116,12 +137,20 @@ class ProfileTab extends StatelessWidget {
                     color: Colors.white,
                     width: 4,
                   ),
+                  image: (photoUrl != null && photoUrl.isNotEmpty)
+                      ? DecorationImage(
+                          image: NetworkImage(photoUrl),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
                 ),
-                child: const Icon(
-                  Icons.person_rounded,
-                  size: 78,
-                  color: green,
-                ),
+                child: (photoUrl == null || photoUrl.isEmpty)
+                    ? const Icon(
+                        Icons.person_rounded,
+                        size: 78,
+                        color: green,
+                      )
+                    : null,
               ),
               Positioned(
                 right: 0,
@@ -146,20 +175,16 @@ class ProfileTab extends StatelessWidget {
               ),
             ],
           ),
-
           const SizedBox(height: 17),
-
           Text(
-            'Your Name',
+            userName,
             style: GoogleFonts.nunito(
               fontSize: 25,
               fontWeight: FontWeight.w900,
               color: textColor,
             ),
           ),
-
           const SizedBox(height: 4),
-
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -170,7 +195,7 @@ class ProfileTab extends StatelessWidget {
               ),
               const SizedBox(width: 7),
               Text(
-                'yourname@email.com',
+                userEmail,
                 style: GoogleFonts.nunito(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -179,9 +204,7 @@ class ProfileTab extends StatelessWidget {
               ),
             ],
           ),
-
           const SizedBox(height: 16),
-
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 22,
@@ -247,7 +270,6 @@ class ProfileTab extends StatelessWidget {
             },
           ),
           _menuDivider(),
-
           _menuItem(
             context,
             icon: Icons.lock_outline_rounded,
@@ -258,7 +280,6 @@ class ProfileTab extends StatelessWidget {
             },
           ),
           _menuDivider(),
-
           _menuItem(
             context,
             icon: Icons.notifications_none_rounded,
@@ -269,18 +290,16 @@ class ProfileTab extends StatelessWidget {
             },
           ),
           _menuDivider(),
-
           _menuItem(
             context,
             icon: Icons.palette_outlined,
             title: 'Appearance',
-            subtitle: 'Choose your app theme',
+            subtitle: 'Switch between Light & Dark theme',
             onTap: () {
-              _showMessage(context, 'Appearance');
+              AppTheme.toggleTheme();
             },
           ),
           _menuDivider(),
-
           _menuItem(
             context,
             icon: Icons.shield_outlined,
@@ -457,9 +476,15 @@ class ProfileTab extends StatelessWidget {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(dialogContext);
-                _showMessage(context, 'Connect your logout function here');
+                if (onLogout != null) {
+                  onLogout!();
+                  return;
+                }
+                if (Firebase.apps.isNotEmpty) {
+                  await FirebaseAuth.instance.signOut();
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFD52E2E),

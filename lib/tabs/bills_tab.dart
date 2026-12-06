@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../models/category_model.dart';
+import '../models/transaction_model.dart';
+import '../providers/transaction_provider.dart';
 
 class BillsTab extends StatefulWidget {
-  const BillsTab({super.key});
+  final ValueChanged<List<Map<String, dynamic>>>? onBillsUpdated;
+
+  const BillsTab({super.key, this.onBillsUpdated});
 
   @override
   State<BillsTab> createState() => _BillsTabState();
@@ -757,7 +764,10 @@ class _BillsTabState extends State<BillsTab> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Paid on ${DateFormat('dd MMM yyyy').format(bill['paidDate'])}',
+                  bill['paidAccount'] != null &&
+                          bill['paidAccount'].toString().isNotEmpty
+                      ? 'Paid on ${DateFormat('dd MMM yyyy').format(bill['paidDate'])} • ${bill['paidAccount']}'
+                      : 'Paid on ${DateFormat('dd MMM yyyy').format(bill['paidDate'])}',
                   style: const TextStyle(
                     color: green,
                     fontSize: 12,
@@ -802,41 +812,113 @@ class _BillsTabState extends State<BillsTab> {
   Future<void> _markAsPaid(
     Map<String, dynamic> bill,
   ) async {
+    TransactionProvider? txProvider;
+    try {
+      txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    } catch (_) {
+      txProvider = null;
+    }
+
+    final accounts = txProvider?.bankAccounts ?? const [];
+    String selectedAccount =
+        accounts.isNotEmpty ? accounts.first.displayLabel : '';
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: cardColor,
-        icon: const Icon(
-          Icons.check_circle_outline,
-          color: green,
-          size: 45,
-        ),
-        title: Text(
-          'Confirm Payment',
-          style: TextStyle(color: textColor),
-        ),
-        content: Text(
-          'Mark ${bill['name']} as paid?\n\n'
-          'Amount: Rs. ${money.format(bill['amount'])}',
-          style: TextStyle(color: textColor),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(
-              'Cancel',
-              style: TextStyle(color: mutedColor),
-            ),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: cardColor,
+          icon: const Icon(
+            Icons.check_circle_outline,
+            color: green,
+            size: 45,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: green,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Confirm'),
+          title: Text(
+            'Confirm Payment',
+            style: TextStyle(color: textColor),
           ),
-        ],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mark ${bill['name']} as paid?\n\n'
+                'Amount: Rs. ${money.format(bill['amount'])}',
+                style: TextStyle(color: textColor),
+              ),
+              const SizedBox(height: 14),
+              if (accounts.isNotEmpty) ...[
+                Text(
+                  'Pay from Bank Account',
+                  style: TextStyle(
+                    color: mutedColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedAccount,
+                  isExpanded: true,
+                  dropdownColor: cardColor,
+                  style: TextStyle(color: textColor, fontSize: 13.5),
+                  decoration: InputDecoration(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  items: [
+                    ...accounts.map((acc) {
+                      final bal = txProvider!.currentBalanceFor(acc);
+                      return DropdownMenuItem(
+                        value: acc.displayLabel,
+                        child: Text(
+                          '${acc.displayLabel} (Rs. ${money.format(bal)})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }),
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('Cash Wallet (Available Balance)'),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val == null) return;
+                    setDialogState(() {
+                      selectedAccount = val;
+                    });
+                  },
+                ),
+              ] else
+                Text(
+                  'This Rs. ${money.format(bill['amount'])} payment will be deducted from your Available Balance.',
+                  style: TextStyle(color: mutedColor, fontSize: 12),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: mutedColor),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Confirm'),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -844,15 +926,44 @@ class _BillsTabState extends State<BillsTab> {
 
     if (bill['paid'] == true) return;
 
+    final billAmount = (bill['amount'] as num).toDouble();
+    final now = DateTime.now();
+
     setState(() {
       bill['paid'] = true;
-      bill['paidDate'] = DateTime.now();
+      bill['paidDate'] = now;
+      if (selectedAccount.isNotEmpty) {
+        bill['paidAccount'] = selectedAccount;
+      }
     });
 
+    if (txProvider != null) {
+      await txProvider.addTransaction(
+        TransactionItem(
+          id: 'bill_${bill['id'] ?? now.millisecondsSinceEpoch}_${now.microsecondsSinceEpoch}',
+          title: (bill['name'] ?? 'Bill Payment').toString(),
+          amount: billAmount,
+          type: TransactionType.expense,
+          categoryId: 'bills',
+          date: now,
+          paymentMethod: selectedAccount,
+          notes: 'Bill payment (${bill['category'] ?? 'Bill'})',
+          createdAt: now,
+        ),
+      );
+    }
+
+    if (!mounted) return;
+    widget.onBillsUpdated?.call(List<Map<String, dynamic>>.from(bills));
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         backgroundColor: darkGreen,
-        content: Text('Bill marked as paid successfully'),
+        content: Text(
+          selectedAccount.isNotEmpty
+              ? 'Bill paid & Rs. ${money.format(billAmount)} deducted from $selectedAccount'
+              : 'Bill paid & Rs. ${money.format(billAmount)} deducted from balance',
+        ),
       ),
     );
   }
@@ -900,6 +1011,7 @@ class _BillsTabState extends State<BillsTab> {
     setState(() {
       bills.remove(bill);
     });
+    widget.onBillsUpdated?.call(List<Map<String, dynamic>>.from(bills));
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -1261,6 +1373,9 @@ class _BillsTabState extends State<BillsTab> {
 
                               selectedFilter = 'All';
                             });
+                            widget.onBillsUpdated?.call(
+                              List<Map<String, dynamic>>.from(bills),
+                            );
 
                             Navigator.pop(sheetContext);
 

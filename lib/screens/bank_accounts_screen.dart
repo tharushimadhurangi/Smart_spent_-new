@@ -53,72 +53,45 @@ class BankAccountsScreen extends StatelessWidget {
     final borderColor = SmartSpendThemeTokens.border(context);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: SmartSpendThemeTokens.pageBackground(context),
       body: SafeArea(
         child: Consumer<TransactionProvider>(
           builder: (context, provider, _) {
             final accounts = provider.bankAccounts;
             final totalBalance = provider.totalBankAccountsBalance;
+            final hideBalance = !provider.isBalanceVisible;
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Bar with Back + SmartSpendLogo on LEFT (matching Dashboard)
+                // Top Bar with Back + SmartSpendLogo on LEFT
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => Navigator.of(context).pop(),
-                              child: Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: surfaceColor,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: borderColor),
-                                ),
-                                child: Icon(
-                                  Icons.arrow_back_ios_new_rounded,
-                                  size: 18,
-                                  color: textColor,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const SmartSpendLogo(scale: 0.85),
-                        ],
-                      ),
                       Material(
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: () => AddBankAccountSheet.show(context),
+                          onTap: () => Navigator.of(context).pop(),
                           child: Container(
                             width: 42,
                             height: 42,
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
+                              color: surfaceColor,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.28),
-                              ),
+                              border: Border.all(color: borderColor),
                             ),
-                            child: const Icon(
-                              Icons.add_rounded,
-                              size: 22,
-                              color: AppColors.primary,
+                            child: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              size: 18,
+                              color: textColor,
                             ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 12),
+                      const SmartSpendLogo(scale: 0.85),
                     ],
                   ),
                 ),
@@ -219,7 +192,11 @@ class BankAccountsScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                TransactionItem.formatCurrency(totalBalance),
+                                hideBalance
+                                    ? 'Rs ••••••••'
+                                    : TransactionItem.formatCurrency(
+                                        totalBalance,
+                                      ),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 24,
@@ -227,6 +204,17 @@ class BankAccountsScreen extends StatelessWidget {
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip:
+                              hideBalance ? 'Show balance' : 'Hide balance',
+                          onPressed: provider.toggleBalanceVisibility,
+                          icon: Icon(
+                            hideBalance
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            color: Colors.white,
                           ),
                         ),
                       ],
@@ -292,8 +280,8 @@ class BankAccountsScreen extends StatelessWidget {
                                 Container(
                                   padding: const EdgeInsets.all(18),
                                   decoration: BoxDecoration(
-                                    color:
-                                        AppColors.primary.withValues(alpha: 0.1),
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.1),
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(
@@ -416,7 +404,9 @@ class BankAccountsScreen extends StatelessWidget {
                                         ),
                                         const SizedBox(height: 5),
                                         Text(
-                                          'Balance: ${TransactionItem.formatCurrency(currentBal)} (Initial: ${TransactionItem.formatCurrency(account.initialBalance)})',
+                                          hideBalance
+                                              ? 'Balance: Rs ••••••'
+                                              : 'Balance: ${TransactionItem.formatCurrency(currentBal)} (Initial: ${TransactionItem.formatCurrency(account.initialBalance)})',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
