@@ -16,12 +16,14 @@ class ThemedTransactionTab extends StatefulWidget {
   final bool isIncome;
   final VoidCallback? onNavigateBack;
   final VoidCallback? onAddPressed;
+  final bool showHeader;
 
   const ThemedTransactionTab({
     super.key,
     required this.isIncome,
     this.onNavigateBack,
     this.onAddPressed,
+    this.showHeader = true,
   });
 
   @override
@@ -29,7 +31,6 @@ class ThemedTransactionTab extends StatefulWidget {
 }
 
 class _ThemedTransactionTabState extends State<ThemedTransactionTab> {
-  bool _hideTotal = false;
   String _selectedCategoryId = 'all';
 
   @override
@@ -46,6 +47,7 @@ class _ThemedTransactionTabState extends State<ThemedTransactionTab> {
 
     return Consumer<TransactionProvider>(
       builder: (context, provider, _) {
+        final hideTotal = !provider.isBalanceVisible;
         final allEntries = widget.isIncome
             ? provider.incomeTransactions
             : provider.expenseTransactions;
@@ -59,72 +61,75 @@ class _ThemedTransactionTabState extends State<ThemedTransactionTab> {
                 .toList();
 
         return Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: SmartSpendThemeTokens.pageBackground(context),
           body: SafeArea(
+            top: widget.showHeader,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Bar with Back + SmartSpendLogo on LEFT (matching Dashboard)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-                  child: Row(
-                    children: [
-                      if (widget.onNavigateBack != null) ...[
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: widget.onNavigateBack,
-                            child: Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: surfaceColor,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: borderColor),
-                              ),
-                              child: Icon(
-                                Icons.arrow_back_ios_new_rounded,
-                                size: 18,
-                                color: textColor,
+                if (widget.showHeader) ...[
+                  // Top Bar with Back + SmartSpendLogo on LEFT (matching Dashboard)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+                    child: Row(
+                      children: [
+                        if (widget.onNavigateBack != null) ...[
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: widget.onNavigateBack,
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: surfaceColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Icon(
+                                  Icons.arrow_back_ios_new_rounded,
+                                  size: 18,
+                                  color: textColor,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
+                          const SizedBox(width: 12),
+                        ],
+                        const SmartSpendLogo(scale: 0.92),
                       ],
-                      const SmartSpendLogo(scale: 0.92),
-                    ],
+                    ),
                   ),
-                ),
 
-                // Title Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.isIncome ? 'Income' : 'Expenses',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
+                  // Title Header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.isIncome ? 'Income' : 'Expenses',
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
-                      ),
-                      Text(
-                        widget.isIncome
-                            ? 'Track your earnings & bank credits'
-                            : 'Monitor your spending & accounts',
-                        style: TextStyle(
-                          color: mutedColor,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+                        Text(
+                          widget.isIncome
+                              ? 'Track your earnings & bank credits'
+                              : 'Monitor your spending & accounts',
+                          style: TextStyle(
+                            color: mutedColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
 
                 // Hero Summary Banner
                 Padding(
@@ -203,23 +208,19 @@ class _ThemedTransactionTabState extends State<ThemedTransactionTab> {
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
                                   icon: Icon(
-                                    _hideTotal
+                                    hideTotal
                                         ? Icons.visibility_off_outlined
                                         : Icons.visibility_outlined,
                                     color: Colors.white.withValues(alpha: 0.9),
                                     size: 20,
                                   ),
-                                  onPressed: () {
-                                    setState(() {
-                                      _hideTotal = !_hideTotal;
-                                    });
-                                  },
+                                  onPressed: provider.toggleBalanceVisibility,
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              _hideTotal
+                              hideTotal
                                   ? 'Rs ••••••••'
                                   : TransactionItem.formatCurrency(totalAmount),
                               style: const TextStyle(
@@ -247,26 +248,6 @@ class _ThemedTransactionTabState extends State<ThemedTransactionTab> {
                                       color: Colors.white,
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    'LKR Account Ledger',
-                                    style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.92),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
@@ -505,36 +486,38 @@ class _ThemedTransactionTabState extends State<ThemedTransactionTab> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              BankAccountOptions.iconFor(accountLabel),
-                              size: 11,
-                              color: accentColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              accountLabel,
-                              style: TextStyle(
+                      if (accountLabel.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                BankAccountOptions.iconFor(accountLabel),
+                                size: 11,
                                 color: accentColor,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 4),
+                              Text(
+                                accountLabel,
+                                style: TextStyle(
+                                  color: accentColor,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -604,8 +587,8 @@ class _ThemedTransactionTabState extends State<ThemedTransactionTab> {
   }) {
     final isFiltered = _selectedCategoryId != 'all';
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

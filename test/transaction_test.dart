@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smart_spent_new/models/bank_account_model.dart';
 import 'package:smart_spent_new/models/category_model.dart';
 import 'package:smart_spent_new/models/transaction_model.dart';
 import 'package:smart_spent_new/providers/transaction_provider.dart';
@@ -156,9 +157,117 @@ void main() {
       expect(incomeCat.type, equals(TransactionType.income));
       expect(incomeCat.name, equals('Salary'));
 
+      final businessCat = TransactionCategory.getById('business');
+      expect(businessCat.type, equals(TransactionType.income));
+      expect(businessCat.name, equals('Business'));
+
       final expenseCat = TransactionCategory.getById('shopping');
       expect(expenseCat.type, equals(TransactionType.expense));
       expect(expenseCat.name, equals('Shopping'));
+
+      final entertainmentCat = TransactionCategory.getById('entertainment');
+      expect(entertainmentCat.type, equals(TransactionType.expense));
+      expect(entertainmentCat.name, equals('Entertainment'));
+    });
+
+    test(
+        'Bank account opening balances + Add/Edit/Delete Income & Expense sync account & available balances accurately',
+        () async {
+      final provider = TransactionProvider(listenToAuth: false);
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      final boc = BankAccount(
+        id: 'acc_boc',
+        bankName: 'Bank of Ceylon',
+        accountName: 'BOC Savings',
+        accountType: 'Savings',
+        initialBalance: 20000.0,
+        createdAt: DateTime(2026, 12, 1),
+      );
+      final cash = BankAccount(
+        id: 'acc_cash',
+        bankName: 'Cash Wallet',
+        accountName: 'Cash Wallet',
+        accountType: 'Cash',
+        initialBalance: 5000.0,
+        createdAt: DateTime(2026, 12, 1),
+      );
+
+      await provider.addBankAccount(boc);
+      await provider.addBankAccount(cash);
+
+      // Opening total = 20,000 + 5,000 = 25,000
+      expect(provider.currentBalanceFor(boc), equals(20000.0));
+      expect(provider.currentBalanceFor(cash), equals(5000.0));
+      expect(provider.availableBalance, equals(25000.0));
+
+      // Add Income Rs 50,000 -> BOC becomes 70,000, Available = 75,000
+      await provider.addTransaction(
+        TransactionItem(
+          id: 'tx_salary',
+          title: 'Monthly Salary',
+          amount: 50000.0,
+          type: TransactionType.income,
+          categoryId: 'salary',
+          date: DateTime(2026, 12, 6),
+          paymentMethod: boc.displayLabel,
+        ),
+      );
+      expect(provider.currentBalanceFor(boc), equals(70000.0));
+      expect(provider.availableBalance, equals(75000.0));
+
+      // Add Expense Rs 2,000 -> BOC becomes 68,000, Available = 73,000
+      final foodExpense = TransactionItem(
+        id: 'tx_food',
+        title: 'Food',
+        amount: 2000.0,
+        type: TransactionType.expense,
+        categoryId: 'food',
+        date: DateTime(2026, 12, 6),
+        paymentMethod: boc.displayLabel,
+      );
+      await provider.addTransaction(foodExpense);
+      expect(provider.currentBalanceFor(boc), equals(68000.0));
+      expect(provider.availableBalance, equals(73000.0));
+
+      // Edit Expense Rs 2,000 -> 2,500 -> BOC reduces only by difference (500) = 67,500
+      await provider.updateTransaction(foodExpense.copyWith(amount: 2500.0));
+      expect(provider.currentBalanceFor(boc), equals(67500.0));
+      expect(provider.availableBalance, equals(72500.0));
+
+      // Change Account BOC -> Cash Wallet -> BOC restores +2,500 (70,000), Cash becomes 2,500
+      await provider.updateTransaction(
+        foodExpense.copyWith(amount: 2500.0, paymentMethod: cash.displayLabel),
+      );
+      expect(provider.currentBalanceFor(boc), equals(70000.0));
+      expect(provider.currentBalanceFor(cash), equals(2500.0));
+      expect(provider.availableBalance, equals(72500.0));
+
+      // Unlinked transaction affects Available Balance without touching accounts
+      await provider.addTransaction(
+        TransactionItem(
+          id: 'tx_unlinked',
+          title: 'Unassigned Tip',
+          amount: 500.0,
+          type: TransactionType.income,
+          categoryId: 'other_income',
+          date: DateTime(2026, 12, 6),
+          paymentMethod: '',
+        ),
+      );
+      expect(provider.currentBalanceFor(boc), equals(70000.0));
+      expect(provider.currentBalanceFor(cash), equals(2500.0));
+      expect(provider.availableBalance, equals(73000.0));
+
+      // Delete Expense restores Cash Wallet back to 5,000
+      await provider.deleteTransaction('tx_food');
+      expect(provider.currentBalanceFor(cash), equals(5000.0));
+      expect(provider.availableBalance, equals(75500.0));
+
+      // Delete Income deducts 50,000 from BOC back to 20,000
+      await provider.deleteTransaction('tx_salary');
+      expect(provider.currentBalanceFor(boc), equals(20000.0));
+      expect(provider.availableBalance, equals(25500.0));
     });
   });
 }

@@ -61,11 +61,14 @@ class SmartSpendLogo extends StatelessWidget {
 }
 
 class SmartSpendThemeTokens {
+  static Color pageBackground(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return isDark ? const Color(0xFF111B15) : const Color(0xFFF3F7EF);
+  }
+
   static Color cardSurface(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.dark
-        ? theme.colorScheme.surface
-        : AppColors.card;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return isDark ? const Color(0xFF202C24) : Colors.white;
   }
 
   static Color border(BuildContext context) {

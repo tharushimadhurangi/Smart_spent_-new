@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
 import 'smart_spend_logo.dart';
 
 class CustomBottomNav extends StatelessWidget {
@@ -12,19 +11,19 @@ class CustomBottomNav extends StatelessWidget {
     required this.onItemSelected,
   });
 
-  // Main 4 Bottom Navigation tabs (Home, Income, Expense, Profile)
+  // Main 4 Bottom Navigation tabs: Home, Transactions, Bills, Goals
   static const List<IconData> icons = [
     Icons.home_rounded, // 0 Home
-    Icons.bar_chart_rounded, // 1 Income
-    Icons.remove_circle_outline_rounded, // 2 Expense
-    Icons.person_outline_rounded, // 3 Profile
+    Icons.swap_horiz_rounded, // 1 Transactions
+    Icons.receipt_long_rounded, // 2 Bills
+    Icons.flag_rounded, // 3 Goals
   ];
 
   static const List<String> labels = [
     'Home',
-    'Income',
-    'Expense',
-    'Profile',
+    'Transactions',
+    'Bills',
+    'Goals',
   ];
 
   @override
@@ -42,24 +41,17 @@ class CustomBottomNav extends StatelessWidget {
     final Color borderColor = SmartSpendThemeTokens.border(context);
 
     return SafeArea(
+      top: false,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(14, 5, 14, 12),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 7,
-        ),
+        margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           color: navColor,
-          borderRadius: BorderRadius.circular(50),
-          border: Border.all(
-            color: borderColor,
-            width: 1.2,
-          ),
+          borderRadius: BorderRadius.circular(32),
+          border: Border.all(color: borderColor, width: 1.2),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(
-                alpha: isDark ? 0.22 : 0.06,
-              ),
+              color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -70,52 +62,38 @@ class CustomBottomNav extends StatelessWidget {
             final isSelected = selectedIndex == index;
 
             return Expanded(
-              flex: isSelected ? 2 : 1,
               child: GestureDetector(
                 onTap: () => onItemSelected(index),
                 behavior: HitTestBehavior.opaque,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
+                  duration: const Duration(milliseconds: 220),
                   curve: Curves.easeInOut,
                   padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 4,
+                    horizontal: 6,
+                    vertical: 7,
                   ),
                   decoration: BoxDecoration(
                     color: isSelected ? selectedBg : Colors.transparent,
-                    borderRadius: BorderRadius.circular(45),
+                    borderRadius: BorderRadius.circular(24),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         icons[index],
-                        size: 23,
+                        size: 21,
                         color: isSelected ? activeColor : inactiveColor,
                       ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          labels[index],
-                          style: TextStyle(
-                            color: isSelected ? activeColor : inactiveColor,
-                            fontSize: 10.5,
-                            fontWeight:
-                                isSelected ? FontWeight.bold : FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        height: 3.5,
-                        width: isSelected ? 28 : 0,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? theme.colorScheme.secondary
-                              : AppColors.primary,
-                          borderRadius: BorderRadius.circular(10),
+                      const SizedBox(height: 3),
+                      Text(
+                        labels[index],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isSelected ? activeColor : inactiveColor,
+                          fontSize: 11,
+                          fontWeight:
+                              isSelected ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
                     ],
