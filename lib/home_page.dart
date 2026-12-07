@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-import 'profile_tab.dart';
+import 'tabs/profile_tab.dart';
 import 'screens/reports_screen.dart';
 import 'tabs/bills_tab.dart';
 import 'tabs/dashboard_tab.dart';
@@ -95,10 +95,7 @@ class _HomePageState extends State<HomePage> {
       ),
 
       // 6 - My Profile
-      ProfileTab(
-        showHeader: false,
-        onLogout: logout,
-      ),
+      const ProfileTab(),
     ];
   }
 
