@@ -1,4 +1,15 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:file_saver/file_saver.dart';
+import 'package:share_plus/share_plus.dart';
+import '../providers/goal_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -18,6 +29,22 @@ class _ReportsTabState extends State<ReportsTab> {
   TimePeriodFilter selectedPeriod = TimePeriodFilter.allTime;
 
   int selectedBar = -1;
+  final GlobalKey _reportKey = GlobalKey();
+  bool _exporting = false;
+  bool _billsReady = false;
+  ReportData? _latestBillReport;
+
+  final ReportService _reportService = ReportService();
+  late final Stream<User?> _authStream;
+  Stream<ReportData>? _reportStream;
+  String? _reportUid;
+  DateTime? _reportMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    _authStream = FirebaseAuth.instance.authStateChanges();
+  }
 
   static const green = Color(0xFF65AD42);
   static const darkGreen = Color(0xFF24492F);
@@ -77,110 +104,143 @@ class _ReportsTabState extends State<ReportsTab> {
 
         return Scaffold(
           backgroundColor: backgroundColor,
+          appBar: AppBar(
+            backgroundColor: backgroundColor,
+            title: const Text('Reports'),
+            actions: [
+              if (_exporting)
+                const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2)))
+              else
+                PopupMenuButton<String>(
+                  tooltip: 'Export report',
+                  icon: const Icon(Icons.download_rounded),
+                  onSelected: (value) => _export(value, items),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'pdf', child: Text('Save PDF')),
+                    PopupMenuItem(value: 'png', child: Text('Save PNG image')),
+                    PopupMenuItem(value: 'csv', child: Text('Save CSV')),
+                    PopupMenuItem(value: 'share', child: Text('Share PDF')),
+                    PopupMenuItem(value: 'print', child: Text('Print PDF')),
+                  ],
+                ),
+            ],
+          ),
           body: SafeArea(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Reports & Analytics',
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
+              child: RepaintBoundary(
+                key: _reportKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Reports & Analytics',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                      ),
                     ),
-                  ),
 
-                  const SizedBox(height: 6),
+                    const SizedBox(height: 6),
 
-                  Text(
-                    'Your financial overview',
-                    style: TextStyle(
-                      color: mutedColor,
-                      fontSize: 13,
+                    Text(
+                      'Your financial overview',
+                      style: TextStyle(
+                        color: mutedColor,
+                        fontSize: 13,
+                      ),
                     ),
-                  ),
 
-                  const SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
-                  _liveIndicator(),
+                    _liveIndicator(),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  _periodSelector(),
+                    _periodSelector(),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  _balanceCard(
-                    income,
-                    expenses,
-                    savings,
-                  ),
+                    _balanceCard(
+                      income,
+                      expenses,
+                      savings,
+                    ),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  // NEW LINE CHART
+                    // NEW LINE CHART
 
-                  _cashFlowLineChart(items),
+                    _cashFlowLineChart(items),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  // SPENDING BAR CHART
+                    // SPENDING BAR CHART
 
-                  _spendingChart(
-                    items,
-                    expenses,
-                  ),
+                    _spendingChart(
+                      items,
+                      expenses,
+                    ),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  // FINANCIAL PERFORMANCE
+                    // FINANCIAL PERFORMANCE
 
-                  _financialPerformance(
-                    income,
-                    expenses,
-                  ),
+                    _financialPerformance(
+                      income,
+                      expenses,
+                    ),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  _comparisonCard(
-                    income,
-                    expenses,
-                  ),
+                    _comparisonCard(
+                      income,
+                      expenses,
+                    ),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  _monthlyChart(
-                    items,
-                    'Monthly Income',
-                    'income',
-                  ),
+                    _monthlyChart(
+                      items,
+                      'Monthly Income',
+                      'income',
+                    ),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  _monthlyChart(
-                    items,
-                    'Monthly Expenses',
-                    'expense',
-                  ),
+                    _monthlyChart(
+                      items,
+                      'Monthly Expenses',
+                      'expense',
+                    ),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  _monthlyChart(
-                    items,
-                    'Monthly Savings',
-                    'savings',
-                  ),
+                    _monthlyChart(
+                      items,
+                      'Monthly Savings',
+                      'savings',
+                    ),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  _categoryChart(items),
+                    _categoryChart(items),
+                    const SizedBox(height: 18),
+                    _billFinancialReport(),
+                    const SizedBox(height: 18),
+                    _goalsReport(),
 
-                  const SizedBox(height: 30),
-                ],
+                    const SizedBox(height: 30),
+                  ],
+                ),
               ),
             ),
           ),
@@ -231,7 +291,7 @@ class _ReportsTabState extends State<ReportsTab> {
         )
         .fold<double>(
           0.0,
-          (sum, item) => sum + item.amount,
+          (acc, item) => acc + item.amount,
         );
   }
 
@@ -1598,7 +1658,7 @@ class _ReportsTabState extends State<ReportsTab> {
 
     final total = values.fold<double>(
       0.0,
-      (sum, value) => sum + value,
+      (acc, value) => acc + value,
     );
 
     return _card(
@@ -1659,7 +1719,7 @@ class _ReportsTabState extends State<ReportsTab> {
 
     final total = entries.fold<double>(
       0.0,
-      (sum, item) => sum + item.value,
+      (acc, item) => acc + item.value,
     );
 
     const colors = [
@@ -1818,6 +1878,393 @@ class _ReportsTabState extends State<ReportsTab> {
   // =====================================
   // EMPTY STATE
   // =====================================
+
+  Widget _billFinancialReport() {
+    return StreamBuilder<User?>(
+      stream: _authStream,
+      builder: (context, auth) {
+        final user = auth.data;
+        if (user == null) {
+          _billsReady = false;
+          _latestBillReport = null;
+          _reportStream = null;
+          _reportUid = null;
+          return _card(Text('Sign in to view bill reports',
+              style: TextStyle(color: mutedColor)));
+        }
+        final now = DateTime.now();
+        final month = DateTime(now.year, now.month);
+        if (_reportStream == null ||
+            _reportUid != user.uid ||
+            _reportMonth != month) {
+          _billsReady = false;
+          _latestBillReport = null;
+          _reportUid = user.uid;
+          _reportMonth = month;
+          _reportStream = _reportService.watchReport(month);
+        }
+        return StreamBuilder<ReportData>(
+          key: ValueKey('${user.uid}-${month.toIso8601String()}'),
+          stream: _reportStream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              _billsReady = false;
+              _latestBillReport = null;
+              return _card(Text('Unable to load bill report',
+                  style: const TextStyle(color: red)));
+            }
+            if (!snapshot.hasData) {
+              return _card(
+                  const Center(child: CircularProgressIndicator(color: green)));
+            }
+            final report = snapshot.data!;
+            _latestBillReport = report;
+            _billsReady = true;
+            final paidBills = report.bills.where((bill) => bill.isPaid);
+            final unpaidBills = report.bills.where((bill) => !bill.isPaid);
+            final paid =
+                paidBills.fold<double>(0, (acc, bill) => acc + bill.amount);
+            final unpaid =
+                unpaidBills.fold<double>(0, (acc, bill) => acc + bill.amount);
+            final total = paid + unpaid;
+            final maximum = total > 0 ? total : 1.0;
+            final progress =
+                total > 0 ? (paid / total).clamp(0.0, 1.0).toDouble() : 0.0;
+            return _card(Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(child: _heading('Bill Payment Report')),
+                  const Icon(Icons.receipt_long_rounded, color: green),
+                ]),
+                const SizedBox(height: 8),
+                Text(DateFormat('MMMM yyyy').format(report.month),
+                    style: TextStyle(color: mutedColor)),
+                const SizedBox(height: 20),
+                Text('Total Bills', style: TextStyle(color: mutedColor)),
+                const SizedBox(height: 8),
+                Text(formatMoney(total),
+                    style: TextStyle(
+                        color: textColor,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 24),
+                _performanceBar('Paid Bills', paid, maximum, green,
+                    Icons.check_circle_outline),
+                const SizedBox(height: 22),
+                _performanceBar('Unpaid Bills', unpaid, maximum, red,
+                    Icons.pending_actions),
+                const SizedBox(height: 24),
+                Text('Payment Progress',
+                    style: TextStyle(
+                        color: textColor, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Text('${(progress * 100).toStringAsFixed(1)}%',
+                    style: const TextStyle(
+                        color: green,
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold)),
+                _animatedProgress(progress, green),
+                const SizedBox(height: 8),
+                Text('${paidBills.length} paid / ${unpaidBills.length} unpaid',
+                    style: TextStyle(color: mutedColor)),
+                const SizedBox(height: 24),
+                _heading('Upcoming Reminders'),
+                const SizedBox(height: 12),
+                if (report.upcomingReminders.isEmpty)
+                  Text('No upcoming bill reminders',
+                      style: TextStyle(color: mutedColor))
+                else
+                  ...report.upcomingReminders.map((bill) => ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.notifications_outlined,
+                            color: green),
+                        title:
+                            Text(bill.name, style: TextStyle(color: textColor)),
+                        subtitle: Text(
+                            DateFormat('dd MMM yyyy')
+                                .format(bill.reminderDate ?? bill.dueDate),
+                            style: TextStyle(color: mutedColor)),
+                        trailing: Text(formatMoney(bill.amount),
+                            style: const TextStyle(color: green)),
+                      )),
+              ],
+            ));
+          },
+        );
+      },
+    );
+  }
+
+  Widget _goalsReport() {
+    return Consumer<GoalProvider>(builder: (context, provider, _) {
+      if (provider.isLoading) {
+        return _card(
+            const Center(child: CircularProgressIndicator(color: green)));
+      }
+      if (provider.error != null) {
+        return _card(
+            Text('Unable to load goals', style: TextStyle(color: mutedColor)));
+      }
+      final goals = provider.goals;
+      final saved =
+          goals.fold<double>(0, (acc, goal) => acc + goal.savedAmount);
+      final target =
+          goals.fold<double>(0, (acc, goal) => acc + goal.targetAmount);
+      final progress =
+          target > 0 ? (saved / target).clamp(0.0, 1.0).toDouble() : 0.0;
+      return _card(
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _heading('Savings Goals'),
+        const SizedBox(height: 8),
+        Text('All goals - independent of transaction filter',
+            style: TextStyle(color: mutedColor)),
+        const SizedBox(height: 16),
+        Text('${formatMoney(saved)} / ${formatMoney(target)}',
+            style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        _animatedProgress(progress, green),
+        Text('${(progress * 100).toStringAsFixed(1)}%',
+            style: TextStyle(color: textColor)),
+        if (goals.isEmpty) const Text('No savings goals yet'),
+        for (final goal in goals) ...[
+          const SizedBox(height: 20),
+          _performanceBar(
+              goal.name,
+              goal.savedAmount,
+              goal.targetAmount > 0 ? goal.targetAmount : 1.0,
+              green,
+              Icons.flag_outlined),
+          Text('Target: ${formatMoney(goal.targetAmount)}',
+              style: TextStyle(color: mutedColor)),
+        ],
+      ]));
+    });
+  }
+
+  String get _periodLabel => switch (selectedPeriod) {
+        TimePeriodFilter.today => 'Today',
+        TimePeriodFilter.thisWeek => 'This week',
+        TimePeriodFilter.thisMonth => 'This month',
+        TimePeriodFilter.allTime => 'All time',
+      };
+
+  String _csvCell(Object? value) {
+    var text = value?.toString() ?? '';
+    if (RegExp(r'^[\s]*[=+@-]|^[\t\r\n]').hasMatch(text)) {
+      text = "'$text";
+    }
+    return '"${text.replaceAll('"', '""')}"';
+  }
+
+  Future<Uint8List> _captureReport() async {
+    await WidgetsBinding.instance.endOfFrame;
+    final boundary =
+        _reportKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null || boundary.size.isEmpty) {
+      throw StateError('Report is not ready');
+    }
+    // Limit bitmap dimensions and memory for long reports.
+    final longest = boundary.size.longestSide;
+    final ratio = (12000 / longest).clamp(0.1, 2.0).toDouble();
+    final image = await boundary.toImage(pixelRatio: ratio);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) {
+        throw StateError('Image capture failed');
+      }
+      return data.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
+  }
+
+  Future<Uint8List> _buildPdf(
+      List<TransactionItem> items, ReportData bills, GoalProvider goals) async {
+    final doc = pw.Document();
+    final font = await PdfGoogleFonts.notoSansRegular();
+    final bold = await PdfGoogleFonts.notoSansBold();
+    final income = _total(items, true);
+    final expenses = _total(items, false);
+    final goalRows = goals.goals
+        .map((g) =>
+            [g.name, formatMoney(g.savedAmount), formatMoney(g.targetAmount)])
+        .toList();
+    final billRows = bills.bills
+        .map((b) => [
+              b.name,
+              DateFormat('yyyy-MM-dd').format(b.dueDate),
+              formatMoney(b.amount),
+              b.isPaid ? 'Paid' : 'Unpaid'
+            ])
+        .toList();
+    final transactionRows = items
+        .map((t) => [
+              DateFormat('yyyy-MM-dd').format(t.date),
+              t.title,
+              t.isIncome ? 'Income' : 'Expense',
+              t.categoryId,
+              formatMoney(t.amount)
+            ])
+        .toList();
+    final series = _buildSeries(items);
+    final chartRows = List.generate(
+        series.labels.length,
+        (i) => [
+              series.labels[i],
+              formatMoney(series.income[i]),
+              formatMoney(series.expenses[i])
+            ]);
+    final period = _periodLabel;
+    doc.addPage(pw.MultiPage(
+      maxPages: 1000,
+      pageFormat: PdfPageFormat.a4,
+      theme: pw.ThemeData.withFont(base: font, bold: bold),
+      footer: (ctx) => pw.Text(
+          'SmartSpent | Page ${ctx.pageNumber} of ${ctx.pagesCount}',
+          style: const pw.TextStyle(fontSize: 9)),
+      build: (_) => [
+        pw.Header(
+            level: 0,
+            child: pw.Text('SmartSpent Financial Report',
+                style: pw.TextStyle(
+                    color: PdfColor.fromInt(0xFF24492F),
+                    fontSize: 22,
+                    fontWeight: pw.FontWeight.bold))),
+        pw.Text(
+            'Period: $period | Generated: ${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())}'),
+        pw.SizedBox(height: 12),
+        pw.Text('Income: ${formatMoney(income)}'),
+        pw.Text('Expenses: ${formatMoney(expenses)}'),
+        pw.Text('Net savings: ${formatMoney(income - expenses)}'),
+        pw.Header(level: 1, child: pw.Text('Cash flow breakdown')),
+        if (chartRows.isNotEmpty)
+          pw.TableHelper.fromTextArray(
+              headers: ['Period', 'Income', 'Expenses'], data: chartRows),
+        pw.Header(
+            level: 1,
+            child: pw.Text(
+                'Bills - ${DateFormat('MMMM yyyy').format(bills.month)}')),
+        pw.Text(
+            'Paid: ${formatMoney(bills.paidBillAmount)} | Unpaid: ${formatMoney(bills.unpaidBillAmount)}'),
+        if (billRows.isNotEmpty)
+          pw.TableHelper.fromTextArray(
+              headers: ['Bill', 'Due date', 'Amount', 'Status'],
+              data: billRows),
+        pw.Header(level: 1, child: pw.Text('Upcoming reminders')),
+        for (final b in bills.upcomingReminders)
+          pw.Text(
+              '${b.name} - ${DateFormat('yyyy-MM-dd').format(b.reminderDate ?? b.dueDate)} - ${formatMoney(b.amount)}'),
+        pw.Header(level: 1, child: pw.Text('Savings goals - all goals')),
+        if (goalRows.isNotEmpty)
+          pw.TableHelper.fromTextArray(
+              headers: ['Goal', 'Saved', 'Target'], data: goalRows),
+        pw.Header(level: 1, child: pw.Text('Transactions')),
+        if (transactionRows.isNotEmpty)
+          pw.TableHelper.fromTextArray(
+              headers: ['Date', 'Title', 'Type', 'Category', 'Amount'],
+              data: transactionRows)
+        else
+          pw.Text('No transactions'),
+      ],
+    ));
+    return doc.save();
+  }
+
+  Future<void> _export(String action, List<TransactionItem> items) async {
+    if (_exporting) {
+      return;
+    }
+    final goals = context.read<GoalProvider>();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final messenger = ScaffoldMessenger.of(context);
+    if (uid == null ||
+        (action != 'csv' &&
+            (!_billsReady ||
+                _latestBillReport == null ||
+                _reportUid != uid ||
+                goals.isLoading ||
+                goals.error != null))) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Sign in and wait for report data to load.')));
+      return;
+    }
+    final report = _latestBillReport;
+    final records = List<TransactionItem>.of(items);
+    final name =
+        'SmartSpent_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}';
+    setState(() => _exporting = true);
+    try {
+      if (action == 'png') {
+        final bytes = await _captureReport();
+        if (FirebaseAuth.instance.currentUser?.uid != uid) {
+          throw StateError('Session changed');
+        }
+        await FileSaver.instance.saveFile(
+            name: name,
+            bytes: bytes,
+            fileExtension: 'png',
+            mimeType: MimeType.png);
+      } else if (action == 'csv') {
+        final rows = <List<Object?>>[
+          ['Date', 'Title', 'Type', 'Category', 'Amount'],
+          ...records.map((t) => <Object?>[
+                DateFormat('yyyy-MM-dd').format(t.date),
+                t.title,
+                t.isIncome ? 'income' : 'expense',
+                t.categoryId,
+                t.amount
+              ])
+        ];
+        final bytes = Uint8List.fromList([
+          0xEF,
+          0xBB,
+          0xBF,
+          ...utf8
+              .encode(rows.map((r) => r.map(_csvCell).join(',')).join('\r\n'))
+        ]);
+        await FileSaver.instance.saveFile(
+            name: name,
+            bytes: bytes,
+            fileExtension: 'csv',
+            mimeType: MimeType.csv);
+      } else {
+        final bytes = await _buildPdf(records, report!, goals);
+        if (FirebaseAuth.instance.currentUser?.uid != uid) {
+          throw StateError('Session changed');
+        }
+        if (action == 'share') {
+          await SharePlus.instance.share(ShareParams(
+              files: [XFile.fromData(bytes, mimeType: 'application/pdf')],
+              fileNameOverrides: ['$name.pdf']));
+        } else if (action == 'print') {
+          await Printing.layoutPdf(
+              onLayout: (_) async => bytes, name: '$name.pdf');
+        } else {
+          await FileSaver.instance.saveFile(
+              name: name,
+              bytes: bytes,
+              fileExtension: 'pdf',
+              mimeType: MimeType.pdf);
+        }
+      }
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text(
+                'Export request completed. Check downloads or the selected destination.')));
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+            content:
+                Text('Export failed. Check your connection and try again.')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
+  }
 
   Widget _emptyChart() {
     return SizedBox(

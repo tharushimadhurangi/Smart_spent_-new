@@ -128,17 +128,6 @@ class ReportBill {
   final bool isPaid;
   final DateTime? reminderDate;
   final DateTime? paidDate;
-  bool get isOverdue {
-    final now = DateTime.now();
-
-    final today = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    );
-
-    return !isPaid && dueDate.isBefore(today);
-  }
 
   const ReportBill({
     required this.id,
@@ -223,7 +212,9 @@ class ReportBill {
   }
 
   bool get isOverdue {
-    if (isPaid) return false;
+    if (isPaid) {
+      return false;
+    }
 
     final now = DateTime.now();
 
@@ -243,9 +234,13 @@ class ReportBill {
   }
 
   String get status {
-    if (isPaid) return 'Paid';
+    if (isPaid) {
+      return 'Paid';
+    }
 
-    if (isOverdue) return 'Overdue';
+    if (isOverdue) {
+      return 'Overdue';
+    }
 
     return 'Upcoming';
   }
@@ -350,7 +345,9 @@ class ReportData {
   double get incomeProgress {
     final total = totalIncome + totalExpenses;
 
-    if (total <= 0) return 0.0;
+    if (total <= 0) {
+      return 0.0;
+    }
 
     return (totalIncome / total).clamp(0.0, 1.0).toDouble();
   }
@@ -358,13 +355,17 @@ class ReportData {
   double get expenseProgress {
     final total = totalIncome + totalExpenses;
 
-    if (total <= 0) return 0.0;
+    if (total <= 0) {
+      return 0.0;
+    }
 
     return (totalExpenses / total).clamp(0.0, 1.0).toDouble();
   }
 
   double get savingsProgress {
-    if (totalIncome <= 0) return 0.0;
+    if (totalIncome <= 0) {
+      return 0.0;
+    }
 
     return (balance / totalIncome).clamp(0.0, 1.0).toDouble();
   }
