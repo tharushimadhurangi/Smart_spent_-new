@@ -269,5 +269,90 @@ void main() {
       expect(provider.currentBalanceFor(boc), equals(20000.0));
       expect(provider.availableBalance, equals(25500.0));
     });
+
+    test(
+        'validateExpenseBalance blocks expenses when balance is 0 or insufficient',
+        () async {
+      final provider = TransactionProvider(listenToAuth: false);
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      // Balance is 0 -> cannot spend
+      expect(
+        provider.validateExpenseBalance(amount: 100.0, paymentMethod: ''),
+        isNotNull,
+      );
+
+      final boc = BankAccount(
+        id: 'acc_boc_val',
+        bankName: 'Bank of Ceylon',
+        accountName: 'BOC Savings',
+        accountType: 'Savings',
+        initialBalance: 0.0,
+        createdAt: DateTime(2026, 12, 1),
+      );
+      final hnb = BankAccount(
+        id: 'acc_hnb_val',
+        bankName: 'HNB',
+        accountName: 'HNB Savings',
+        accountType: 'Savings',
+        initialBalance: 5000.0,
+        createdAt: DateTime(2026, 12, 1),
+      );
+      await provider.addBankAccount(boc);
+      await provider.addBankAccount(hnb);
+
+      // BOC balance is 0 -> blocked even though HNB has 5,000
+      expect(
+        provider.validateExpenseBalance(
+          amount: 500.0,
+          paymentMethod: boc.displayLabel,
+        ),
+        isNotNull,
+      );
+
+      // HNB balance is 5,000 -> 3,000 allowed, 6,000 blocked
+      expect(
+        provider.validateExpenseBalance(
+          amount: 3000.0,
+          paymentMethod: hnb.displayLabel,
+        ),
+        isNull,
+      );
+      expect(
+        provider.validateExpenseBalance(
+          amount: 6000.0,
+          paymentMethod: hnb.displayLabel,
+        ),
+        isNotNull,
+      );
+
+      // After spending 3,000 on HNB (2,000 left), editing that 3,000 tx up to 5,000 is allowed, 5,500 is blocked
+      final hnbExpense = TransactionItem(
+        id: 'tx_hnb_exp',
+        title: 'Groceries',
+        amount: 3000.0,
+        type: TransactionType.expense,
+        categoryId: 'food',
+        date: DateTime(2026, 12, 6),
+        paymentMethod: hnb.displayLabel,
+      );
+      await provider.addTransaction(hnbExpense);
+      expect(
+        provider.validateExpenseBalance(
+          amount: 5000.0,
+          paymentMethod: hnb.displayLabel,
+          editingExisting: hnbExpense,
+        ),
+        isNull,
+      );
+      expect(
+        provider.validateExpenseBalance(
+          amount: 5500.0,
+          paymentMethod: hnb.displayLabel,
+          editingExisting: hnbExpense,
+        ),
+        isNotNull,
+      );
+    });
   });
 }

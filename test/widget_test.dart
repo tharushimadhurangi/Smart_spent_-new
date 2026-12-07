@@ -65,10 +65,29 @@ void main() {
     expect(find.text('Tap eye icon to reveal'), findsOneWidget);
     expect(find.text('Manage money, bills & goals smartly'), findsOneWidget);
     expect(find.text('Monthly Financial Summary'), findsNothing);
-    expect(find.text('Bank Account Balances'), findsOneWidget);
     expect(find.text('Quick Actions'), findsNothing);
     expect(find.text('Upcoming Bills'), findsOneWidget);
     expect(find.text('Savings Goals'), findsOneWidget);
+
+    // Bank Account card carousel shows Main Balance Card first and swipes to added account cards
+    await provider.addBankAccount(
+      BankAccount(
+        id: 'acc_dash',
+        bankName: 'Bank of Ceylon',
+        accountName: 'BOC Savings',
+        accountType: 'Savings',
+        initialBalance: 20000,
+        createdAt: DateTime(2026, 12, 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Total Available Balance'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-350, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('BOC Savings'), findsOneWidget);
+    expect(find.text('Bank of Ceylon'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(350, 0));
+    await tester.pumpAndSettle();
 
     // Toggle global balance visibility on Dashboard
     expect(provider.isBalanceVisible, isFalse);
@@ -221,7 +240,7 @@ void main() {
     expect(find.text('Select Bank Account'), findsOneWidget);
     expect(find.text('Add Account'), findsNothing);
     expect(find.text('No Account'), findsNothing);
-    expect(find.text('Cash Wallet'), findsOneWidget);
+    expect(find.text('Cash Wallet'), findsNothing);
     expect(find.text('Add Bank Account'), findsOneWidget);
     expect(find.text('Main Savings'), findsOneWidget);
     expect(find.text('Sampath Bank • Savings'), findsOneWidget);
@@ -541,5 +560,30 @@ void main() {
       provider.expenseTransactions.any((t) => t.title == 'CEB Electricity'),
       isTrue,
     );
+  });
+
+  testWidgets(
+      'AddExpenseScreen blocks saving when balance is 0 and enforces account balance limit',
+      (WidgetTester tester) async {
+    final provider = TransactionProvider(listenToAuth: false);
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.pumpWidget(
+      _buildTestApp(const AddExpenseScreen(), transactionProvider: provider),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Balance is Rs 0.00 — Add balance to spend'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, '500');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Coffee');
+    await tester.tap(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+
+    expect(provider.expenseTransactions, isEmpty);
+    expect(find.textContaining('Add income or account balance'), findsOneWidget);
   });
 }

@@ -31,7 +31,7 @@ class _UpcomingBillPreview {
   });
 }
 
-class DashboardTab extends StatelessWidget {
+class DashboardTab extends StatefulWidget {
   final VoidCallback? onOpenMenu;
   final void Function(int)? onNavigateTab;
   final VoidCallback? onOpenIncome;
@@ -46,6 +46,33 @@ class DashboardTab extends StatelessWidget {
     this.onOpenExpense,
     this.liveBillsNotifier,
   });
+
+  @override
+  State<DashboardTab> createState() => _DashboardTabState();
+}
+
+class _DashboardTabState extends State<DashboardTab> {
+  static const List<List<Color>> _accountCardGradients = [
+    [Color(0xFF0F766E), Color(0xFF0D9488), Color(0xFF14B8A6)],
+    [Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF3B82F6)],
+    [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+    [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)],
+  ];
+
+  late final PageController _cardController;
+  int _currentCardPage = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _cardController = PageController(initialPage: 0, viewportFraction: 0.88);
+  }
+
+  @override
+  void dispose() {
+    _cardController.dispose();
+    super.dispose();
+  }
 
   String _todayBadge() {
     const months = [
@@ -130,7 +157,7 @@ class DashboardTab extends StatelessWidget {
     final borderColor = SmartSpendThemeTokens.border(context);
     final billProvider = _tryWatchBills(context);
 
-    final listenable = liveBillsNotifier ??
+    final listenable = widget.liveBillsNotifier ??
         ValueNotifier<List<Map<String, dynamic>>>(const []);
 
     return ValueListenableBuilder<List<Map<String, dynamic>>>(
@@ -146,307 +173,122 @@ class DashboardTab extends StatelessWidget {
             final incomeRatio = totalFlow <= 0
                 ? 0.5
                 : (provider.totalIncome / totalFlow).clamp(0.0, 1.0);
+            final accounts = provider.bankAccounts;
+            final totalCards = 1 + accounts.length + 1;
+            final activeDot = _currentCardPage.clamp(0, totalCards - 1);
 
             return Scaffold(
               backgroundColor: SmartSpendThemeTokens.pageBackground(context),
               body: SafeArea(
-                top: onOpenMenu != null,
+                top: widget.onOpenMenu != null,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+                  padding: const EdgeInsets.only(top: 10, bottom: 28),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (onOpenMenu != null) ...[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(14),
-                                    onTap: onOpenMenu,
-                                    child: Container(
-                                      width: 42,
-                                      height: 42,
-                                      decoration: BoxDecoration(
-                                        color: surfaceColor,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(color: borderColor),
-                                      ),
-                                      child: Icon(
-                                        Icons.menu_rounded,
-                                        color: textColor,
-                                        size: 22,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                const SmartSpendLogo(scale: 0.92),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-
-                      // Greeting + Project-wide Caption + Date Pill
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Hey, ${provider.currentUserName}!',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 23,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  'Manage money, bills & goals smartly',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: mutedColor,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.2),
-                              ),
-                            ),
-                            child: Text(
-                              _todayBadge(),
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Hero Balance Card synced with global provider.isBalanceVisible
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFF199654),
-                              AppColors.primary,
-                              AppColors.secondary,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(26),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.28),
-                              blurRadius: 22,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Stack(
-                          children: [
-                            Positioned(
-                              right: -28,
-                              top: -32,
-                              child: Container(
-                                width: 125,
-                                height: 125,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                ),
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.18),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          child: const Icon(
-                                            Icons
-                                                .account_balance_wallet_rounded,
-                                            color: Colors.white,
-                                            size: 18,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Text(
-                                          'Total Available Balance',
-                                          style: TextStyle(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.92),
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(20),
-                                      onTap: provider.toggleBalanceVisibility,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.18),
+                            if (widget.onOpenMenu != null) ...[
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
                                           borderRadius:
-                                              BorderRadius.circular(20),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              isVisible
-                                                  ? Icons.visibility_outlined
-                                                  : Icons
-                                                      .visibility_off_outlined,
-                                              color: Colors.white,
-                                              size: 16,
+                                              BorderRadius.circular(14),
+                                          onTap: widget.onOpenMenu,
+                                          child: Container(
+                                            width: 42,
+                                            height: 42,
+                                            decoration: BoxDecoration(
+                                              color: surfaceColor,
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              border:
+                                                  Border.all(color: borderColor),
                                             ),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              isVisible ? 'Hide' : 'Show',
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                              ),
+                                            child: Icon(
+                                              Icons.menu_rounded,
+                                              color: textColor,
+                                              size: 22,
                                             ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                ClipRect(
-                                  child: ImageFiltered(
-                                    imageFilter: isVisible
-                                        ? ImageFilter.blur(sigmaX: 0, sigmaY: 0)
-                                        : ImageFilter.blur(
-                                            sigmaX: 8,
-                                            sigmaY: 8,
                                           ),
-                                    child: Text(
-                                      TransactionItem.formatCurrency(
-                                        provider.availableBalance,
+                                        ),
                                       ),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 32,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: -0.5,
-                                      ),
-                                    ),
+                                      const SizedBox(width: 12),
+                                      const SmartSpendLogo(scale: 0.92),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 14),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+
+                            // Greeting + Project-wide Caption + Date Pill
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            isVisible
-                                                ? (provider
-                                                        .bankAccounts.isNotEmpty
-                                                    ? '${provider.bankAccounts.length} linked ${provider.bankAccounts.length == 1 ? 'account' : 'accounts'} • ${provider.transactions.length} tx'
-                                                    : '${provider.transactions.length} transactions')
-                                                : 'Tap eye icon to reveal',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          Text(
-                                            totalFlow <= 0
-                                                ? 'LKR Ledger'
-                                                : '${(incomeRatio * 100).round()}% Inflow',
-                                            style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.9),
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
+                                      Text(
+                                        'Hey, ${provider.currentUserName}!',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 23,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.3,
+                                        ),
                                       ),
-                                      const SizedBox(height: 6),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(6),
-                                        child: LinearProgressIndicator(
-                                          value: incomeRatio,
-                                          minHeight: 5,
-                                          backgroundColor: Colors.white
-                                              .withValues(alpha: 0.24),
-                                          valueColor:
-                                              const AlwaysStoppedAnimation<
-                                                  Color>(Colors.white),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'Manage money, bills & goals smartly',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: mutedColor,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        AppColors.primary.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.2),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _todayBadge(),
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ],
@@ -455,290 +297,174 @@ class DashboardTab extends StatelessWidget {
 
                       const SizedBox(height: 16),
 
-                      // Income & Expense Summary Stat Cards
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildStatCard(
-                              label: 'Income',
-                              amountText: isVisible
-                                  ? TransactionItem.formatCurrency(
-                                      provider.totalIncome,
-                                    )
-                                  : 'Rs ••••••',
-                              icon: Icons.south_west_rounded,
-                              accentColor: AppColors.success,
-                              surfaceColor: surfaceColor,
-                              borderColor: borderColor,
-                              textColor: textColor,
-                              mutedColor: mutedColor,
-                              isDark: isDark,
-                              onTap:
-                                  onOpenIncome ?? () => onNavigateTab?.call(1),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _buildStatCard(
-                              label: 'Expense',
-                              amountText: isVisible
-                                  ? TransactionItem.formatCurrency(
-                                      provider.totalExpenses,
-                                    )
-                                  : 'Rs ••••••',
-                              icon: Icons.north_east_rounded,
-                              accentColor: AppColors.error,
-                              surfaceColor: surfaceColor,
-                              borderColor: borderColor,
-                              textColor: textColor,
-                              mutedColor: mutedColor,
-                              isDark: isDark,
-                              onTap:
-                                  onOpenExpense ?? () => onNavigateTab?.call(1),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Bank Account Balances Section
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Bank Account Balances',
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const BankAccountsScreen(),
+                      // Swipeable Card Carousel:
+                      // Card 0 = Main Balance Card (always first on login),
+                      // followed by each linked Bank Account card + Add card.
+                      SizedBox(
+                        height: 224,
+                        child: PageView.builder(
+                          controller: _cardController,
+                          itemCount: totalCards,
+                          onPageChanged: (index) {
+                            setState(() {
+                              _currentCardPage = index;
+                            });
+                          },
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(6, 4, 6, 16),
+                                child: _buildMainBalanceCard(
+                                  provider: provider,
+                                  isVisible: isVisible,
+                                  totalFlow: totalFlow,
+                                  incomeRatio: incomeRatio,
                                 ),
                               );
-                            },
-                            child: Text(
-                              provider.bankAccounts.isEmpty
-                                  ? '+ Add Account'
-                                  : 'Manage >',
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      if (provider.bankAccounts.isEmpty)
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
-                            onTap: () => AddBankAccountSheet.show(context),
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: surfaceColor,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: borderColor),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primary
-                                          .withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.account_balance_outlined,
-                                      color: AppColors.primary,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'No bank accounts linked',
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'Tap to add an account with an opening balance',
-                                          style: TextStyle(
-                                            color: mutedColor,
-                                            fontSize: 11.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.add_circle_outline_rounded,
-                                    color: AppColors.primary,
-                                    size: 20,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                      else
-                        SizedBox(
-                          height: 92,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: provider.bankAccounts.length,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (context, index) {
-                              final acc = provider.bankAccounts[index];
-                              final bal = provider.currentBalanceFor(acc);
-                              return Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(18),
-                                  onTap: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const BankAccountsScreen(),
-                                      ),
-                                    );
-                                  },
-                                  child: Container(
-                                    width: 170,
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: surfaceColor,
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(color: borderColor),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Icon(
-                                              BankAccountTypes.iconFor(
-                                                acc.accountType,
-                                              ),
-                                              size: 16,
-                                              color: AppColors.primary,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: Text(
-                                                acc.accountName,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: textColor,
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        Text(
-                                          '${acc.bankName} • ${acc.accountType}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: mutedColor,
-                                            fontSize: 10.5,
-                                          ),
-                                        ),
-                                        Text(
-                                          isVisible
-                                              ? TransactionItem.formatCurrency(
-                                                  bal,
-                                                )
-                                              : 'Rs ••••••',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: bal < 0
-                                                ? AppColors.error
-                                                : AppColors.primary,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                            }
+                            if (index <= accounts.length) {
+                              final acc = accounts[index - 1];
+                              final gradient = _accountCardGradients[
+                                  (index - 1) % _accountCardGradients.length];
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(6, 4, 6, 16),
+                                child: _buildBankAccountCard(
+                                  context: context,
+                                  provider: provider,
+                                  account: acc,
+                                  gradientColors: gradient,
+                                  isVisible: isVisible,
                                 ),
                               );
-                            },
-                          ),
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(6, 4, 6, 16),
+                              child: _buildAddAccountCard(
+                                context: context,
+                                surfaceColor: surfaceColor,
+                                borderColor: borderColor,
+                                textColor: textColor,
+                                mutedColor: mutedColor,
+                              ),
+                            );
+                          },
                         ),
-
-                      const SizedBox(height: 16),
-
-                      // Live Upcoming Bills Card + Savings Goals Summary Row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _moduleSummaryTile(
-                              title: 'Upcoming Bills',
-                              subtitle: upcomingBills.isNotEmpty
-                                  ? '${upcomingBills.length} unpaid • ${upcomingBills.first.name}'
-                                  : 'No upcoming bills',
-                              icon: Icons.receipt_long_rounded,
-                              color: AppColors.warning,
-                              surfaceColor: surfaceColor,
-                              borderColor: borderColor,
-                              textColor: textColor,
-                              mutedColor: mutedColor,
-                              onTap: () => onNavigateTab?.call(
-                                SmartSpendDrawer.indexBills,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _moduleSummaryTile(
-                              title: 'Savings Goals',
-                              subtitle: 'Track savings targets',
-                              icon: Icons.flag_rounded,
-                              color: AppColors.primary,
-                              surfaceColor: surfaceColor,
-                              borderColor: borderColor,
-                              textColor: textColor,
-                              mutedColor: mutedColor,
-                              onTap: () => onNavigateTab?.call(
-                                SmartSpendDrawer.indexGoals,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
 
-                      const SizedBox(height: 22),
+                      // Smooth Carousel Indicator Dots
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(totalCards, (index) {
+                          final selected = index == activeDot;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: selected ? 18 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppColors.primary
+                                  : borderColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          );
+                        }),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Income & Expense Summary Stat Cards
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildStatCard(
+                                    label: 'Income',
+                                    amountText: isVisible
+                                        ? TransactionItem.formatCurrency(
+                                            provider.totalIncome,
+                                          )
+                                        : 'Rs ••••••',
+                                    icon: Icons.south_west_rounded,
+                                    accentColor: AppColors.success,
+                                    surfaceColor: surfaceColor,
+                                    borderColor: borderColor,
+                                    textColor: textColor,
+                                    mutedColor: mutedColor,
+                                    isDark: isDark,
+                                    onTap: widget.onOpenIncome ??
+                                        () => widget.onNavigateTab?.call(1),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _buildStatCard(
+                                    label: 'Expense',
+                                    amountText: isVisible
+                                        ? TransactionItem.formatCurrency(
+                                            provider.totalExpenses,
+                                          )
+                                        : 'Rs ••••••',
+                                    icon: Icons.north_east_rounded,
+                                    accentColor: AppColors.error,
+                                    surfaceColor: surfaceColor,
+                                    borderColor: borderColor,
+                                    textColor: textColor,
+                                    mutedColor: mutedColor,
+                                    isDark: isDark,
+                                    onTap: widget.onOpenExpense ??
+                                        () => widget.onNavigateTab?.call(1),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // Live Upcoming Bills Card + Savings Goals Summary Row
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _moduleSummaryTile(
+                                    title: 'Upcoming Bills',
+                                    subtitle: upcomingBills.isNotEmpty
+                                        ? '${upcomingBills.length} unpaid • ${upcomingBills.first.name}'
+                                        : 'No upcoming bills',
+                                    icon: Icons.receipt_long_rounded,
+                                    color: AppColors.warning,
+                                    surfaceColor: surfaceColor,
+                                    borderColor: borderColor,
+                                    textColor: textColor,
+                                    mutedColor: mutedColor,
+                                    onTap: () => widget.onNavigateTab?.call(
+                                      SmartSpendDrawer.indexBills,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _moduleSummaryTile(
+                                    title: 'Savings Goals',
+                                    subtitle: 'Track savings targets',
+                                    icon: Icons.flag_rounded,
+                                    color: AppColors.primary,
+                                    surfaceColor: surfaceColor,
+                                    borderColor: borderColor,
+                                    textColor: textColor,
+                                    mutedColor: mutedColor,
+                                    onTap: () => widget.onNavigateTab?.call(
+                                      SmartSpendDrawer.indexGoals,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 22),
 
                       // Recent Transactions Header
                       Row(
@@ -939,6 +665,9 @@ class DashboardTab extends StatelessWidget {
                             );
                           }).toList(),
                         ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -947,6 +676,451 @@ class DashboardTab extends StatelessWidget {
           },
         );
       },
+    );
+  }
+
+  Widget _buildMainBalanceCard({
+    required TransactionProvider provider,
+    required bool isVisible,
+    required double totalFlow,
+    required double incomeRatio,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF199654),
+            AppColors.primary,
+            AppColors.secondary,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.24),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -28,
+            top: -32,
+            child: Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: Colors.white,
+                          size: 17,
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Text(
+                        'Total Available Balance',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: provider.toggleBalanceVisibility,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isVisible
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            color: Colors.white,
+                            size: 15,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            isVisible ? 'Hide' : 'Show',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: isVisible
+                        ? ImageFilter.blur(sigmaX: 0, sigmaY: 0)
+                        : ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                    child: Text(
+                      TransactionItem.formatCurrency(
+                        provider.availableBalance,
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          isVisible
+                              ? (provider.bankAccounts.isNotEmpty
+                                  ? '${provider.bankAccounts.length} linked ${provider.bankAccounts.length == 1 ? 'account' : 'accounts'} • ${provider.transactions.length} tx'
+                                  : '${provider.transactions.length} transactions')
+                              : 'Tap eye icon to reveal',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          totalFlow <= 0
+                              ? 'LKR Ledger'
+                              : '${(incomeRatio * 100).round()}% Inflow',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: incomeRatio,
+                        minHeight: 5,
+                        backgroundColor: Colors.white.withValues(alpha: 0.24),
+                        valueColor:
+                            const AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBankAccountCard({
+    required BuildContext context,
+    required TransactionProvider provider,
+    required BankAccount account,
+    required List<Color> gradientColors,
+    required bool isVisible,
+  }) {
+    final currentBalance = provider.currentBalanceFor(account);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(26),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const BankAccountsScreen()),
+          );
+        },
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: gradientColors,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: [
+              BoxShadow(
+                color: gradientColors.first.withValues(alpha: 0.25),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -24,
+                top: -28,
+                child: Container(
+                  width: 110,
+                  height: 110,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.09),
+                  ),
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(
+                                BankAccountTypes.iconFor(account.accountType),
+                                color: Colors.white,
+                                size: 17,
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    account.accountName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    account.bankName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          account.accountType.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: ClipRect(
+                      child: ImageFiltered(
+                        imageFilter: isVisible
+                            ? ImageFilter.blur(sigmaX: 0, sigmaY: 0)
+                            : ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                        child: Text(
+                          TransactionItem.formatCurrency(currentBalance),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        isVisible
+                            ? 'Opening: ${TransactionItem.formatCurrency(account.initialBalance)}'
+                            : 'Tap eye icon to reveal',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            'Manage',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.95),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 11,
+                            color: Colors.white.withValues(alpha: 0.95),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAddAccountCard({
+    required BuildContext context,
+    required Color surfaceColor,
+    required Color borderColor,
+    required Color textColor,
+    required Color mutedColor,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(26),
+        onTap: () => AddBankAccountSheet.show(context),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: surfaceColor,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(
+              color: AppColors.primary.withValues(alpha: 0.35),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: AppColors.primary,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Add Bank Account',
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Link an account to track its balance card here',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: mutedColor,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

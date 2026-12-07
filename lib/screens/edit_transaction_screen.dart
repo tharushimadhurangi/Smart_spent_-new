@@ -111,18 +111,39 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       return;
     }
 
+    final effectiveAccount = _selectedBankAccount.trim().isEmpty
+        ? 'Cash Wallet'
+        : _selectedBankAccount.trim();
+    final provider = context.read<TransactionProvider>();
+
+    if (!_isIncome) {
+      final balanceError = provider.validateExpenseBalance(
+        amount: amount,
+        paymentMethod: effectiveAccount,
+        editingExisting: widget.transaction,
+      );
+      if (balanceError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(balanceError),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+    }
+
     final updated = widget.transaction.copyWith(
       title: _titleController.text.trim(),
       amount: amount,
       categoryId: _selectedCategoryId,
-      paymentMethod: _selectedBankAccount.trim().isEmpty
-          ? 'Cash Wallet'
-          : _selectedBankAccount.trim(),
+      paymentMethod: effectiveAccount,
       date: _selectedDate,
       notes: _notesController.text.trim(),
     );
 
-    context.read<TransactionProvider>().updateTransaction(updated);
+    provider.updateTransaction(updated);
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
