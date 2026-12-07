@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import 'package:smart_spent_new/models/bill_model.dart';
+import '../models/bill_model.dart';
 import '../services/bill_service.dart';
 
 class BillProvider extends ChangeNotifier {
@@ -28,6 +28,8 @@ class BillProvider extends ChangeNotifier {
 
   BillProvider() {
     _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (_disposed) return;
+
       _session++;
 
       _billSubscription?.cancel();
@@ -79,7 +81,11 @@ class BillProvider extends ChangeNotifier {
   }
 
   List<BillModel> get overdueBills {
-    return _bills.where((bill) => bill.isOverdue).toList();
+    return _bills
+        .where(
+          (bill) => !bill.isPaid && bill.isOverdue,
+        )
+        .toList();
   }
 
   // =====================================
@@ -115,9 +121,9 @@ class BillProvider extends ChangeNotifier {
   }
 
   double get paidPercentage {
-    if (totalBills == 0) return 0.0;
+    if (totalBills <= 0) return 0.0;
 
-    return totalPaid / totalBills;
+    return (totalPaid / totalBills).clamp(0.0, 1.0).toDouble();
   }
 
   // =====================================
@@ -139,6 +145,19 @@ class BillProvider extends ChangeNotifier {
   // =====================================
 
   void loadBills() {
+    if (_disposed) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      _bills = [];
+      _isLoading = false;
+      _error = 'Please log in to view bills.';
+
+      _refresh();
+      return;
+    }
+
     _billSubscription?.cancel();
 
     final session = _session;
@@ -156,6 +175,7 @@ class BillProvider extends ChangeNotifier {
           }
 
           _bills = billList;
+
           _isLoading = false;
           _error = null;
 
@@ -168,6 +188,10 @@ class BillProvider extends ChangeNotifier {
 
           _error = error.toString();
           _isLoading = false;
+
+          debugPrint(
+            'Firebase bills error: $error',
+          );
 
           _refresh();
         },
@@ -195,6 +219,7 @@ class BillProvider extends ChangeNotifier {
   }) async {
     if (name.trim().isEmpty || !amount.isFinite || amount <= 0) {
       _error = 'Enter a valid bill name and amount.';
+
       _refresh();
       return false;
     }
@@ -220,9 +245,12 @@ class BillProvider extends ChangeNotifier {
   // UPDATE BILL
   // =====================================
 
-  Future<bool> updateBill(BillModel bill) async {
+  Future<bool> updateBill(
+    BillModel bill,
+  ) async {
     if (bill.name.trim().isEmpty || !bill.amount.isFinite || bill.amount <= 0) {
       _error = 'Enter a valid bill name and amount.';
+
       _refresh();
       return false;
     }
@@ -236,7 +264,13 @@ class BillProvider extends ChangeNotifier {
   // DELETE BILL
   // =====================================
 
-  Future<bool> deleteBill(String billId) async {
+  Future<bool> deleteBill(
+    String billId,
+  ) async {
+    if (billId.trim().isEmpty) {
+      return false;
+    }
+
     return _runOperation(() async {
       await _billService.deleteBill(billId);
     });
@@ -246,7 +280,21 @@ class BillProvider extends ChangeNotifier {
   // MARK AS PAID
   // =====================================
 
-  Future<bool> markAsPaid(String billId) async {
+  Future<bool> markAsPaid(
+    String billId,
+  ) async {
+    final bill = getBillById(billId);
+
+    if (bill == null) {
+      _error = 'Bill not found.';
+      _refresh();
+      return false;
+    }
+
+    if (bill.isPaid) {
+      return true;
+    }
+
     return _runOperation(() async {
       await _billService.markAsPaid(billId);
     });
@@ -256,10 +304,38 @@ class BillProvider extends ChangeNotifier {
   // MARK AS UNPAID
   // =====================================
 
-  Future<bool> markAsUnpaid(String billId) async {
+  Future<bool> markAsUnpaid(
+    String billId,
+  ) async {
+    final bill = getBillById(billId);
+
+    if (bill == null) {
+      _error = 'Bill not found.';
+      _refresh();
+      return false;
+    }
+
+    if (!bill.isPaid) {
+      return true;
+    }
+
     return _runOperation(() async {
       await _billService.markAsUnpaid(billId);
     });
+  }
+
+  // =====================================
+  // FIND BILL BY ID
+  // =====================================
+
+  BillModel? getBillById(String billId) {
+    for (final bill in _bills) {
+      if (bill.id == billId) {
+        return bill;
+      }
+    }
+
+    return null;
   }
 
   // =====================================
@@ -269,20 +345,20 @@ class BillProvider extends ChangeNotifier {
   List<BillModel> filterBills(String filter) {
     List<BillModel> result;
 
-    switch (filter) {
-      case 'Paid':
+    switch (filter.trim().toLowerCase()) {
+      case 'paid':
         result = paidBills;
         break;
 
-      case 'Unpaid':
+      case 'unpaid':
         result = unpaidBills;
         break;
 
-      case 'Upcoming':
+      case 'upcoming':
         result = upcomingBills;
         break;
 
-      case 'Overdue':
+      case 'overdue':
         result = overdueBills;
         break;
 
@@ -317,7 +393,16 @@ class BillProvider extends ChangeNotifier {
   Future<bool> _runOperation(
     Future<void> Function() operation,
   ) async {
-    if (_isSaving || _disposed) return false;
+    if (_isSaving || _disposed) {
+      return false;
+    }
+
+    if (FirebaseAuth.instance.currentUser == null) {
+      _error = 'Please log in first.';
+
+      _refresh();
+      return false;
+    }
 
     final session = _session;
 
@@ -333,12 +418,17 @@ class BillProvider extends ChangeNotifier {
     } catch (e) {
       if (!_disposed && session == _session) {
         _error = e.toString();
+
+        debugPrint(
+          'Bill operation failed: $e',
+        );
       }
 
       return false;
     } finally {
       if (!_disposed && session == _session) {
         _isSaving = false;
+
         _refresh();
       }
     }
@@ -350,6 +440,7 @@ class BillProvider extends ChangeNotifier {
 
   void clearError() {
     _error = null;
+
     _refresh();
   }
 
@@ -370,6 +461,8 @@ class BillProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+
+    _session++;
 
     _billSubscription?.cancel();
     _authSubscription?.cancel();

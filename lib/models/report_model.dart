@@ -1,6 +1,58 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 // ==========================================
+// FIREBASE DATA CONVERTER
+// ==========================================
+
+class ReportConverter {
+  static DateTime? parseDate(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    if (value is String) {
+      return DateTime.tryParse(value);
+    }
+
+    return null;
+  }
+
+  static DateTime requiredDate(dynamic value) {
+    final date = parseDate(value);
+
+    if (date == null) {
+      throw const FormatException('Invalid report date');
+    }
+
+    return date;
+  }
+
+  static double parseAmount(dynamic value) {
+    final amount =
+        value is num ? value.toDouble() : double.tryParse(value.toString());
+
+    if (amount == null || !amount.isFinite) {
+      throw const FormatException('Invalid report amount');
+    }
+
+    return amount;
+  }
+
+  static String parseText(
+    dynamic value, {
+    String fallback = '',
+  }) {
+    final text = value?.toString().trim() ?? '';
+
+    return text.isEmpty ? fallback : text;
+  }
+}
+
+// ==========================================
 // REPORT TRANSACTION MODEL
 // ==========================================
 
@@ -24,15 +76,37 @@ class ReportTransaction {
   factory ReportTransaction.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
   ) {
-    final data = doc.data()!;
+    final data = doc.data();
+
+    if (data == null) {
+      throw StateError('Transaction not found');
+    }
 
     return ReportTransaction(
       id: doc.id,
-      description: data['description'] ?? '',
-      type: data['type'] ?? '',
-      category: data['category'] ?? 'Other',
-      amount: (data['amount'] as num).toDouble(),
-      date: (data['date'] as Timestamp).toDate(),
+      description: ReportConverter.parseText(
+        data['description'],
+        fallback: ReportConverter.parseText(
+          data['title'],
+          fallback: 'Transaction',
+        ),
+      ),
+      type: ReportConverter.parseText(
+        data['type'],
+      ).toLowerCase(),
+      category: ReportConverter.parseText(
+        data['category'],
+        fallback: ReportConverter.parseText(
+          data['categoryId'],
+          fallback: 'Other',
+        ),
+      ),
+      amount: ReportConverter.parseAmount(
+        data['amount'],
+      ),
+      date: ReportConverter.requiredDate(
+        data['date'],
+      ),
     );
   }
 
@@ -53,6 +127,18 @@ class ReportBill {
   final DateTime dueDate;
   final bool isPaid;
   final DateTime? reminderDate;
+  final DateTime? paidDate;
+  bool get isOverdue {
+    final now = DateTime.now();
+
+    final today = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    );
+
+    return !isPaid && dueDate.isBefore(today);
+  }
 
   const ReportBill({
     required this.id,
@@ -62,24 +148,106 @@ class ReportBill {
     required this.dueDate,
     required this.isPaid,
     this.reminderDate,
+    this.paidDate,
   });
 
   factory ReportBill.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
   ) {
-    final data = doc.data()!;
+    final data = doc.data();
+
+    if (data == null) {
+      throw StateError('Bill not found');
+    }
+
+    final dueDate = ReportConverter.requiredDate(
+      data['dueDate'],
+    );
+
+    DateTime? reminderDate = ReportConverter.parseDate(
+      data['reminderDate'],
+    );
+
+    final reminder = ReportConverter.parseText(
+      data['reminder'],
+    ).toLowerCase();
+
+    // Convert reminder settings into a date
+
+    if (reminderDate == null) {
+      switch (reminder) {
+        case 'on due date':
+          reminderDate = dueDate;
+          break;
+
+        case '1 day before':
+          reminderDate = dueDate.subtract(
+            const Duration(days: 1),
+          );
+          break;
+
+        case '3 days before':
+          reminderDate = dueDate.subtract(
+            const Duration(days: 3),
+          );
+          break;
+
+        case '7 days before':
+          reminderDate = dueDate.subtract(
+            const Duration(days: 7),
+          );
+          break;
+      }
+    }
 
     return ReportBill(
       id: doc.id,
-      name: data['name'] ?? '',
-      category: data['category'] ?? 'Other',
-      amount: (data['amount'] as num).toDouble(),
-      dueDate: (data['dueDate'] as Timestamp).toDate(),
+      name: ReportConverter.parseText(
+        data['name'],
+        fallback: 'Bill',
+      ),
+      category: ReportConverter.parseText(
+        data['category'],
+        fallback: 'Other',
+      ),
+      amount: ReportConverter.parseAmount(
+        data['amount'],
+      ),
+      dueDate: dueDate,
       isPaid: data['isPaid'] == true,
-      reminderDate: data['reminderDate'] is Timestamp
-          ? (data['reminderDate'] as Timestamp).toDate()
-          : null,
+      reminderDate: reminderDate,
+      paidDate: ReportConverter.parseDate(
+        data['paidDate'],
+      ),
     );
+  }
+
+  bool get isOverdue {
+    if (isPaid) return false;
+
+    final now = DateTime.now();
+
+    final today = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    );
+
+    final due = DateTime(
+      dueDate.year,
+      dueDate.month,
+      dueDate.day,
+    );
+
+    return due.isBefore(today);
+  }
+
+  String get status {
+    if (isPaid) return 'Paid';
+
+    if (isOverdue) return 'Overdue';
+
+    return 'Upcoming';
   }
 }
 
@@ -89,8 +257,11 @@ class ReportBill {
 
 class ReportData {
   final DateTime month;
+
   final List<ReportTransaction> transactions;
+
   final List<ReportBill> bills;
+
   final List<ReportBill> upcomingReminders;
 
   const ReportData({
@@ -100,27 +271,61 @@ class ReportData {
     required this.upcomingReminders,
   });
 
-  // Total Income
+  // ==========================================
+  // TRANSACTION FILTERS
+  // ==========================================
 
-  double get totalIncome =>
-      transactions.where((item) => item.isIncome).fold<double>(
-            0.0,
-            (total, item) => total + item.amount,
-          );
+  List<ReportTransaction> get incomeTransactions {
+    return transactions.where((item) => item.isIncome).toList();
+  }
 
-  // Total Expenses
+  List<ReportTransaction> get expenseTransactions {
+    return transactions.where((item) => item.isExpense).toList();
+  }
 
-  double get totalExpenses =>
-      transactions.where((item) => item.isExpense).fold<double>(
-            0.0,
-            (total, item) => total + item.amount,
-          );
+  int get transactionCount => transactions.length;
 
-  // Net Cash Flow
+  int get incomeCount => incomeTransactions.length;
+
+  int get expenseCount => expenseTransactions.length;
+
+  // ==========================================
+  // TOTAL INCOME
+  // ==========================================
+
+  double get totalIncome {
+    return incomeTransactions.fold<double>(
+      0.0,
+      (total, item) => total + item.amount,
+    );
+  }
+
+  // ==========================================
+  // TOTAL EXPENSES
+  // ==========================================
+
+  double get totalExpenses {
+    return expenseTransactions.fold<double>(
+      0.0,
+      (total, item) => total + item.amount,
+    );
+  }
+
+  // ==========================================
+  // NET CASH FLOW
+  // ==========================================
 
   double get balance => totalIncome - totalExpenses;
 
-  // Savings Percentage
+  double get netSavings => balance;
+
+  bool get hasPositiveBalance => balance > 0;
+
+  bool get hasTransactions => transactions.isNotEmpty;
+
+  // ==========================================
+  // SAVINGS RATE
+  // ==========================================
 
   double get savingsRate {
     if (totalIncome <= 0) {
@@ -130,39 +335,102 @@ class ReportData {
     return (balance / totalIncome) * 100;
   }
 
-  // Paid Bills Count
+  double get expenseRatio {
+    if (totalIncome <= 0) {
+      return 0.0;
+    }
+
+    return (totalExpenses / totalIncome) * 100;
+  }
+
+  // ==========================================
+  // LINEAR PROGRESS BAR DATA
+  // ==========================================
+
+  double get incomeProgress {
+    final total = totalIncome + totalExpenses;
+
+    if (total <= 0) return 0.0;
+
+    return (totalIncome / total).clamp(0.0, 1.0).toDouble();
+  }
+
+  double get expenseProgress {
+    final total = totalIncome + totalExpenses;
+
+    if (total <= 0) return 0.0;
+
+    return (totalExpenses / total).clamp(0.0, 1.0).toDouble();
+  }
+
+  double get savingsProgress {
+    if (totalIncome <= 0) return 0.0;
+
+    return (balance / totalIncome).clamp(0.0, 1.0).toDouble();
+  }
+
+  // ==========================================
+  // BILL REPORTS
+  // ==========================================
+
+  int get totalBills => bills.length;
 
   int get paidBills => bills.where((bill) => bill.isPaid).length;
 
-  // Unpaid Bills Count
-
   int get unpaidBills => bills.where((bill) => !bill.isPaid).length;
 
-  // Paid Bill Amount
+  int get overdueBills => bills.where((bill) => bill.isOverdue).length;
 
-  double get paidBillAmount => bills.where((bill) => bill.isPaid).fold<double>(
-        0.0,
-        (total, bill) => total + bill.amount,
-      );
+  int get upcomingBills => bills
+      .where(
+        (bill) => !bill.isPaid && !bill.isOverdue,
+      )
+      .length;
 
-  // Unpaid Bill Amount
+  double get totalBillAmount {
+    return bills.fold<double>(
+      0.0,
+      (total, bill) => total + bill.amount,
+    );
+  }
 
-  double get unpaidBillAmount =>
-      bills.where((bill) => !bill.isPaid).fold<double>(
-            0.0,
-            (total, bill) => total + bill.amount,
-          );
+  double get paidBillAmount {
+    return bills.where((bill) => bill.isPaid).fold<double>(
+          0.0,
+          (total, bill) => total + bill.amount,
+        );
+  }
 
-  // Expense Category Breakdown
+  double get unpaidBillAmount {
+    return bills.where((bill) => !bill.isPaid).fold<double>(
+          0.0,
+          (total, bill) => total + bill.amount,
+        );
+  }
+
+  double get overdueBillAmount {
+    return bills.where((bill) => bill.isOverdue).fold<double>(
+          0.0,
+          (total, bill) => total + bill.amount,
+        );
+  }
+
+  double get billPaymentProgress {
+    if (totalBillAmount <= 0) {
+      return 0.0;
+    }
+
+    return (paidBillAmount / totalBillAmount).clamp(0.0, 1.0).toDouble();
+  }
+
+  // ==========================================
+  // EXPENSE CATEGORY BREAKDOWN
+  // ==========================================
 
   Map<String, double> get categoryTotals {
     final Map<String, double> totals = {};
 
-    for (final item in transactions) {
-      if (!item.isExpense) {
-        continue;
-      }
-
+    for (final item in expenseTransactions) {
       totals[item.category] = (totals[item.category] ?? 0.0) + item.amount;
     }
 
@@ -171,30 +439,154 @@ class ReportData {
         (a, b) => b.value.compareTo(a.value),
       );
 
-    return Map<String, double>.fromEntries(entries);
+    return Map<String, double>.fromEntries(
+      entries,
+    );
   }
 
-  // Number of Days in Selected Month
+  // ==========================================
+  // INCOME CATEGORY BREAKDOWN
+  // ==========================================
 
-  int get daysInMonth => DateTime(month.year, month.month + 1, 0).day;
+  Map<String, double> get incomeCategoryTotals {
+    final Map<String, double> totals = {};
 
-  // Daily Income and Expenses
+    for (final item in incomeTransactions) {
+      totals[item.category] = (totals[item.category] ?? 0.0) + item.amount;
+    }
+
+    final entries = totals.entries.toList()
+      ..sort(
+        (a, b) => b.value.compareTo(a.value),
+      );
+
+    return Map<String, double>.fromEntries(
+      entries,
+    );
+  }
+
+  // ==========================================
+  // CATEGORY PERCENTAGES
+  // ==========================================
+
+  Map<String, double> get categoryPercentages {
+    if (totalExpenses <= 0) {
+      return {};
+    }
+
+    return categoryTotals.map(
+      (category, amount) => MapEntry(
+        category,
+        (amount / totalExpenses) * 100,
+      ),
+    );
+  }
+
+  String get highestExpenseCategory {
+    if (categoryTotals.isEmpty) {
+      return 'No expenses';
+    }
+
+    return categoryTotals.entries.first.key;
+  }
+
+  // ==========================================
+  // DAYS IN SELECTED MONTH
+  // ==========================================
+
+  int get daysInMonth {
+    return DateTime(
+      month.year,
+      month.month + 1,
+      0,
+    ).day;
+  }
+
+  // ==========================================
+  // DAILY CHART DATA
+  // ==========================================
 
   List<double> dailyTotals(String type) {
-    final values = List<double>.filled(daysInMonth, 0.0);
+    final values = List<double>.filled(
+      daysInMonth,
+      0.0,
+    );
+
+    final selectedType = type.toLowerCase();
 
     for (final item in transactions) {
-      if (item.type.toLowerCase() == type.toLowerCase() &&
-          item.date.year == month.year &&
-          item.date.month == month.month) {
-        values[item.date.day - 1] += item.amount;
+      if (item.type.toLowerCase() != selectedType) {
+        continue;
       }
+
+      if (item.date.year != month.year || item.date.month != month.month) {
+        continue;
+      }
+
+      values[item.date.day - 1] += item.amount;
     }
 
     return values;
   }
 
-  // Cumulative Chart Data
+  List<double> get dailyIncome => dailyTotals('income');
+
+  List<double> get dailyExpenses => dailyTotals('expense');
+
+  // ==========================================
+  // DAILY NET CASH FLOW
+  // ==========================================
+
+  List<double> get dailySavings {
+    final income = dailyIncome;
+    final expenses = dailyExpenses;
+
+    return List<double>.generate(
+      daysInMonth,
+      (index) => income[index] - expenses[index],
+    );
+  }
+
+  // ==========================================
+  // WEEKLY CHART DATA
+  // ==========================================
+
+  int get weeksInMonth => (daysInMonth / 7).ceil();
+
+  List<double> weeklyTotals(String type) {
+    final daily = dailyTotals(type);
+
+    final values = List<double>.filled(
+      weeksInMonth,
+      0.0,
+    );
+
+    for (int i = 0; i < daily.length; i++) {
+      final weekIndex = i ~/ 7;
+
+      values[weekIndex] += daily[i];
+    }
+
+    return values;
+  }
+
+  List<double> get weeklyIncome => weeklyTotals('income');
+
+  List<double> get weeklyExpenses => weeklyTotals('expense');
+
+  List<double> get weeklySavings {
+    final income = weeklyIncome;
+    final expenses = weeklyExpenses;
+
+    return List<double>.generate(
+      weeksInMonth,
+      (index) => income[index] - expenses[index],
+    );
+  }
+
+  // ==========================================
+  // CUMULATIVE LINE CHART DATA
+  // ==========================================
 
   List<double> cumulativeTotals(String type) {
     final daily = dailyTotals(type);
@@ -203,11 +595,56 @@ class ReportData {
 
     return daily.map((amount) {
       runningTotal += amount;
+
       return runningTotal;
     }).toList();
   }
 
-  // Financial Health Score
+  List<double> get cumulativeIncome => cumulativeTotals('income');
+
+  List<double> get cumulativeExpenses => cumulativeTotals('expense');
+
+  List<double> get cumulativeSavings {
+    final income = cumulativeIncome;
+    final expenses = cumulativeExpenses;
+
+    return List<double>.generate(
+      daysInMonth,
+      (index) => income[index] - expenses[index],
+    );
+  }
+
+  // ==========================================
+  // AVERAGE DAILY EXPENSES
+  // ==========================================
+
+  double get averageDailyExpenses {
+    return totalExpenses / daysInMonth;
+  }
+
+  double get averageDailyIncome {
+    return totalIncome / daysInMonth;
+  }
+
+  // ==========================================
+  // HIGHEST DAILY EXPENSE
+  // ==========================================
+
+  double get highestDailyExpense {
+    double highest = 0.0;
+
+    for (final amount in dailyExpenses) {
+      if (amount > highest) {
+        highest = amount;
+      }
+    }
+
+    return highest;
+  }
+
+  // ==========================================
+  // FINANCIAL HEALTH SCORE
+  // ==========================================
 
   int? get financialHealthScore {
     if (totalIncome <= 0) {
@@ -216,9 +653,9 @@ class ReportData {
 
     final savingsScore = (savingsRate / 20).clamp(0.0, 1.0) * 40;
 
-    final expenseRatio = totalExpenses / totalIncome;
+    final ratio = totalExpenses / totalIncome;
 
-    final spendingScore = (1 - expenseRatio).clamp(0.0, 1.0) * 30;
+    final spendingScore = (1 - ratio).clamp(0.0, 1.0) * 30;
 
     if (bills.isEmpty) {
       return ((savingsScore + spendingScore) / 70 * 100).clamp(0, 100).round();
@@ -229,7 +666,9 @@ class ReportData {
     return (savingsScore + spendingScore + paymentScore).clamp(0, 100).round();
   }
 
-  // Financial Health Status
+  // ==========================================
+  // FINANCIAL HEALTH STATUS
+  // ==========================================
 
   String get healthStatus {
     final score = financialHealthScore;

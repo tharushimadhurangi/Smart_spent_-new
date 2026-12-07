@@ -9,15 +9,37 @@ class ReportService {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  // ==========================================
+  // WATCH REPORT
+  // ==========================================
+
   Stream<ReportData> watchReport(DateTime month) {
-    final user = _auth.currentUser;
+    return _auth.authStateChanges().switchMap<ReportData>(
+      (user) {
+        if (user == null) {
+          return Stream<ReportData>.error(
+            StateError(
+              'Please log in to view reports.',
+            ),
+          );
+        }
 
-    if (user == null) {
-      return Stream<ReportData>.error(
-        StateError('Please log in to view reports.'),
-      );
-    }
+        return _watchUserReport(
+          user.uid,
+          month,
+        );
+      },
+    );
+  }
 
+  // ==========================================
+  // USER MONTHLY REPORT
+  // ==========================================
+
+  Stream<ReportData> _watchUserReport(
+    String userId,
+    DateTime month,
+  ) {
     final startDate = DateTime(
       month.year,
       month.month,
@@ -30,9 +52,9 @@ class ReportService {
       1,
     );
 
-    final userRef = _firestore.collection('users').doc(user.uid);
+    final userRef = _firestore.collection('users').doc(userId);
 
-    // Real-time transactions
+    // Real-time transaction stream
 
     final transactionsStream = userRef
         .collection('transactions')
@@ -44,28 +66,36 @@ class ReportService {
           'date',
           isLessThan: Timestamp.fromDate(endDate),
         )
-        .orderBy('date', descending: true)
+        .orderBy(
+          'date',
+          descending: true,
+        )
         .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map(
-                (doc) => ReportTransaction.fromFirestore(doc),
-              )
-              .where(
-                (item) => item.isIncome || item.isExpense,
-              )
-              .toList(),
-        );
+        .map<List<ReportTransaction>>(
+      (snapshot) {
+        return snapshot.docs
+            .map(
+              ReportTransaction.fromFirestore,
+            )
+            .where(
+              (item) => item.isIncome || item.isExpense,
+            )
+            .toList();
+      },
+    );
 
-    // Real-time bills
+    // Real-time bills stream
 
-    final billsStream = userRef.collection('bills').snapshots().map(
-          (snapshot) => snapshot.docs
-              .map(
-                (doc) => ReportBill.fromFirestore(doc),
-              )
-              .toList(),
-        );
+    final billsStream =
+        userRef.collection('bills').snapshots().map<List<ReportBill>>(
+      (snapshot) {
+        return snapshot.docs
+            .map(
+              ReportBill.fromFirestore,
+            )
+            .toList();
+      },
+    );
 
     // Combine transactions and bills
 
@@ -74,41 +104,15 @@ class ReportService {
       transactionsStream,
       billsStream,
       (transactions, allBills) {
-        final monthlyBills = allBills.where((bill) {
-          return !bill.dueDate.isBefore(startDate) &&
-              bill.dueDate.isBefore(endDate);
-        }).toList();
-
-        monthlyBills.sort(
-          (a, b) => a.dueDate.compareTo(b.dueDate),
+        final monthlyBills = _filterMonthlyBills(
+          allBills,
+          startDate,
+          endDate,
         );
 
-        final now = DateTime.now();
-
-        final today = DateTime(
-          now.year,
-          now.month,
-          now.day,
+        final reminders = _getUpcomingReminders(
+          allBills,
         );
-
-        final next30Days = today.add(
-          const Duration(days: 30),
-        );
-
-        final reminders = allBills.where((bill) {
-          final reminderDate = bill.reminderDate ?? bill.dueDate;
-
-          return !bill.isPaid &&
-              !reminderDate.isBefore(today) &&
-              reminderDate.isBefore(next30Days);
-        }).toList();
-
-        reminders.sort((a, b) {
-          final first = a.reminderDate ?? a.dueDate;
-          final second = b.reminderDate ?? b.dueDate;
-
-          return first.compareTo(second);
-        });
 
         return ReportData(
           month: startDate,
@@ -116,6 +120,146 @@ class ReportService {
           bills: monthlyBills,
           upcomingReminders: reminders,
         );
+      },
+    );
+  }
+
+  // ==========================================
+  // FILTER MONTHLY BILLS
+  // ==========================================
+
+  List<ReportBill> _filterMonthlyBills(
+    List<ReportBill> bills,
+    DateTime startDate,
+    DateTime endDate,
+  ) {
+    final result = bills.where((bill) {
+      return !bill.dueDate.isBefore(startDate) &&
+          bill.dueDate.isBefore(endDate);
+    }).toList();
+
+    result.sort(
+      (a, b) => a.dueDate.compareTo(b.dueDate),
+    );
+
+    return result;
+  }
+
+  // ==========================================
+  // UPCOMING BILL REMINDERS
+  // ==========================================
+
+  List<ReportBill> _getUpcomingReminders(
+    List<ReportBill> bills,
+  ) {
+    final now = DateTime.now();
+
+    final today = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    );
+
+    final next30Days = DateTime(
+      today.year,
+      today.month,
+      today.day + 30,
+    );
+
+    final reminders = bills.where((bill) {
+      if (bill.isPaid || bill.reminderDate == null) {
+        return false;
+      }
+
+      final reminderDate = bill.reminderDate!;
+
+      return !reminderDate.isBefore(today) && reminderDate.isBefore(next30Days);
+    }).toList();
+
+    reminders.sort(
+      (a, b) => a.reminderDate!.compareTo(b.reminderDate!),
+    );
+
+    return reminders;
+  }
+
+  // ==========================================
+  // WATCH CURRENT MONTH REPORT
+  // ==========================================
+
+  Stream<ReportData> watchCurrentMonthReport() {
+    return watchReport(DateTime.now());
+  }
+
+  // ==========================================
+  // GET REPORT ONCE
+  // ==========================================
+
+  Future<ReportData> getReport(
+    DateTime month,
+  ) async {
+    return watchReport(month).first;
+  }
+
+  // ==========================================
+  // WATCH OVERDUE BILLS
+  // ==========================================
+
+  Stream<List<ReportBill>> watchOverdueBills() {
+    return _auth.authStateChanges().switchMap<List<ReportBill>>(
+      (user) {
+        if (user == null) {
+          return Stream<List<ReportBill>>.value(
+            <ReportBill>[],
+          );
+        }
+
+        return _firestore
+            .collection('users')
+            .doc(user.uid)
+            .collection('bills')
+            .snapshots()
+            .map((snapshot) {
+          final bills = snapshot.docs
+              .map(ReportBill.fromFirestore)
+              .where((bill) => bill.isOverdue)
+              .toList();
+
+          bills.sort(
+            (a, b) => a.dueDate.compareTo(b.dueDate),
+          );
+
+          return bills;
+        });
+      },
+    );
+  }
+
+  // ==========================================
+  // WATCH OUTSTANDING BILL AMOUNT
+  // ==========================================
+
+  Stream<double> watchOutstandingBillAmount() {
+    return _auth.authStateChanges().switchMap<double>(
+      (user) {
+        if (user == null) {
+          return Stream<double>.value(0.0);
+        }
+
+        return _firestore
+            .collection('users')
+            .doc(user.uid)
+            .collection('bills')
+            .snapshots()
+            .map((snapshot) {
+          return snapshot.docs
+              .map(ReportBill.fromFirestore)
+              .where((bill) => !bill.isPaid)
+              .fold<double>(
+                0.0,
+                (total, bill) => total + bill.amount,
+              );
+        });
       },
     );
   }
