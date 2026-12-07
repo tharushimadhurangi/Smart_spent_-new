@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../pages/profile/personal_info_page.dart';
+import 'package:smart_spent_new/pages/profile/appearance_page.dart';
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
@@ -77,7 +79,14 @@ class ProfileTab extends StatelessWidget {
                     icon: Icons.person_outline_rounded,
                     title: 'Personal Information',
                     subtitle: 'View your account details',
-                    onTap: () => _showPersonalInfo(context),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const PersonalInfoPage(),
+                        ),
+                      );
+                    },
                   ),
                   _ProfileMenuItem(
                     icon: Icons.lock_outline_rounded,
