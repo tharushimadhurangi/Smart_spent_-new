@@ -1,7 +1,10 @@
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
@@ -17,6 +20,7 @@ class ProfileTab extends StatelessWidget {
 
   String get userName {
     final user = currentUser;
+
     if (user == null) return 'SmartSpend User';
 
     if (user.displayName != null &&
@@ -59,10 +63,6 @@ class ProfileTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(context),
-
-              const SizedBox(height: 25),
-
               _buildProfileCard(),
 
               const SizedBox(height: 25),
@@ -171,76 +171,11 @@ class ProfileTab extends StatelessWidget {
     );
   }
 
-  // HEADER
-  Widget _buildHeader(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: mint,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: const Icon(
-            Icons.person_rounded,
-            color: green,
-            size: 27,
-          ),
-        ),
-
-        const SizedBox(width: 13),
-
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'My Profile',
-                style: GoogleFonts.nunito(
-                  color: textColor,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                'Manage your account',
-                style: GoogleFonts.nunito(
-                  color: mutedColor,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: const Color(0xFFE3EDE5),
-            ),
-          ),
-          child: IconButton(
-            icon: const Icon(
-              Icons.settings_outlined,
-              color: green,
-            ),
-            onPressed: () {
-              _showComingSoon(context, 'Settings');
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  // PROFILE CARD
+  // PROFILE CARD WITH CIRCLE PHOTO
   Widget _buildProfileCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      height: 180,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [green, darkGreen],
@@ -256,88 +191,8 @@ class ProfileTab extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Container(
-            width: 90,
-            height: 90,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.5),
-                width: 4,
-              ),
-            ),
-            child: Center(
-              child: Text(
-                userInitials,
-                style: GoogleFonts.nunito(
-                  color: green,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          Text(
-            userName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.nunito(
-              color: Colors.white,
-              fontSize: 23,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-
-          const SizedBox(height: 5),
-
-          Text(
-            userEmail,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.nunito(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 13,
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 15,
-              vertical: 7,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.verified_rounded,
-                  color: Colors.white,
-                  size: 16,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Active Member',
-                  style: GoogleFonts.nunito(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      child: const Center(
+        child: _EditableProfileAvatar(),
       ),
     );
   }
@@ -657,6 +512,97 @@ class ProfileTab extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+// CIRCLE PROFILE PHOTO - GALLERY PICKER
+class _EditableProfileAvatar extends StatefulWidget {
+  const _EditableProfileAvatar();
+
+  @override
+  State<_EditableProfileAvatar> createState() =>
+      _EditableProfileAvatarState();
+}
+
+class _EditableProfileAvatarState
+    extends State<_EditableProfileAvatar> {
+  XFile? _profileImage;
+
+  Future<void> _pickImage() async {
+    try {
+      final picker = ImagePicker();
+
+      final image = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+
+      if (image != null && mounted) {
+        setState(() {
+          _profileImage = image;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to select profile photo.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _pickImage,
+      child: Stack(
+        alignment: Alignment.bottomRight,
+        children: [
+          Container(
+            width: 110,
+            height: 110,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.7),
+                width: 4,
+              ),
+              image: _profileImage != null
+                  ? DecorationImage(
+                      image: FileImage(
+                        File(_profileImage!.path),
+                      ),
+                      fit: BoxFit.cover,
+                    )
+                  : null,
+            ),
+            child: _profileImage == null
+                ? const Icon(
+                    Icons.person_rounded,
+                    color: Color(0xFF087A3D),
+                    size: 60,
+                  )
+                : null,
+          ),
+
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Color(0xFF087A3D),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.camera_alt_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
