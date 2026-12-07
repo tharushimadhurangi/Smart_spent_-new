@@ -7,7 +7,7 @@ import 'theme/app_theme.dart';
 
 import 'providers/transaction_provider.dart';
 import 'providers/bill_provider.dart';
-
+import 'providers/goal_provider.dart';
 import 'pages/onboarding/splash_screen.dart';
 import 'screens/reports_screen.dart';
 
@@ -36,6 +36,9 @@ class SmartSpentApp extends StatelessWidget {
         // Bills Provider
         ChangeNotifierProvider(
           create: (_) => BillProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => GoalProvider(),
         ),
       ],
       child: ValueListenableBuilder<ThemeMode>(
