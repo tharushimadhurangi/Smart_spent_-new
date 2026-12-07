@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -171,11 +170,11 @@ class ProfileTab extends StatelessWidget {
     );
   }
 
-  // PROFILE CARD WITH CIRCLE PHOTO
+  // PROFILE CARD WITH PHOTO, NAME AND EMAIL
   Widget _buildProfileCard() {
     return Container(
       width: double.infinity,
-      height: 180,
+      height: 250,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [green, darkGreen],
@@ -191,8 +190,44 @@ class ProfileTab extends StatelessWidget {
           ),
         ],
       ),
-      child: const Center(
-        child: _EditableProfileAvatar(),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const _EditableProfileAvatar(),
+
+            const SizedBox(height: 12),
+
+            Text(
+              userName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.nunito(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+
+            const SizedBox(height: 5),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Text(
+                userEmail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -307,15 +342,22 @@ class ProfileTab extends StatelessWidget {
                   color: textColor,
                 ),
               ),
+
               const SizedBox(height: 20),
+
               _infoRow('Name', userName),
+
               const SizedBox(height: 15),
+
               _infoRow('Email', userEmail),
+
               const SizedBox(height: 15),
+
               _infoRow(
                 'Account',
                 currentUser == null ? 'Signed out' : 'Active',
               ),
+
               const SizedBox(height: 25),
             ],
           ),
@@ -336,7 +378,9 @@ class ProfileTab extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+
         const SizedBox(height: 4),
+
         Text(
           value,
           style: GoogleFonts.nunito(
