@@ -871,22 +871,16 @@ class _BillsTabState extends State<BillsTab> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  items: [
-                    ...accounts.map((acc) {
-                      final bal = txProvider!.currentBalanceFor(acc);
-                      return DropdownMenuItem(
-                        value: acc.displayLabel,
-                        child: Text(
-                          '${acc.displayLabel} (Rs. ${money.format(bal)})',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    }),
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('Cash Wallet (Available Balance)'),
-                    ),
-                  ],
+                  items: accounts.map((acc) {
+                    final bal = txProvider!.currentBalanceFor(acc);
+                    return DropdownMenuItem(
+                      value: acc.displayLabel,
+                      child: Text(
+                        '${acc.displayLabel} (Rs. ${money.format(bal)})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
                   onChanged: (val) {
                     if (val == null) return;
                     setDialogState(() {
@@ -927,6 +921,23 @@ class _BillsTabState extends State<BillsTab> {
     if (bill['paid'] == true) return;
 
     final billAmount = (bill['amount'] as num).toDouble();
+
+    if (txProvider != null) {
+      final balanceError = txProvider.validateExpenseBalance(
+        amount: billAmount,
+        paymentMethod: selectedAccount,
+      );
+      if (balanceError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: red,
+            content: Text(balanceError),
+          ),
+        );
+        return;
+      }
+    }
+
     final now = DateTime.now();
 
     setState(() {

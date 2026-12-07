@@ -149,6 +149,61 @@ class TransactionProvider extends ChangeNotifier {
     return balance;
   }
 
+  BankAccount? findBankAccountByLabel(String label) {
+    final clean = label.trim().toLowerCase();
+    if (clean.isEmpty) return null;
+    for (final acc in _bankAccounts) {
+      if (acc.displayLabel.toLowerCase() == clean) {
+        return acc;
+      }
+    }
+    return null;
+  }
+
+  double availableExpenseLimitFor(
+    String paymentMethod, {
+    TransactionItem? editingExisting,
+  }) {
+    final targetAcc = findBankAccountByLabel(paymentMethod);
+    double effectiveBalance =
+        targetAcc != null ? currentBalanceFor(targetAcc) : availableBalance;
+
+    if (editingExisting != null && editingExisting.isExpense) {
+      if (targetAcc == null) {
+        effectiveBalance += editingExisting.amount;
+      } else if (editingExisting.paymentMethod.trim().toLowerCase() ==
+          targetAcc.displayLabel.toLowerCase()) {
+        effectiveBalance += editingExisting.amount;
+      }
+    }
+
+    return effectiveBalance;
+  }
+
+  /// Returns an error message if [amount] cannot be spent from [paymentMethod],
+  /// or `null` when the balance is sufficient.
+  String? validateExpenseBalance({
+    required double amount,
+    required String paymentMethod,
+    TransactionItem? editingExisting,
+  }) {
+    final targetAcc = findBankAccountByLabel(paymentMethod);
+    final limit = availableExpenseLimitFor(
+      paymentMethod,
+      editingExisting: editingExisting,
+    );
+    final sourceLabel =
+        targetAcc != null ? targetAcc.accountName : 'Available Balance';
+
+    if (limit <= 0) {
+      return '$sourceLabel is Rs 0.00. Add income or account balance before adding an expense.';
+    }
+    if (amount > limit + 1e-9) {
+      return 'Insufficient $sourceLabel (${TransactionItem.formatCurrency(limit)} available).';
+    }
+    return null;
+  }
+
   double get initialBankAccountsBalance {
     return _bankAccounts.fold<double>(
       0.0,

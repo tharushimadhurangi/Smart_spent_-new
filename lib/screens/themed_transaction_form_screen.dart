@@ -132,6 +132,23 @@ class _ThemedTransactionFormScreenState
         ? 'Cash Wallet'
         : _selectedBankAccount.trim();
 
+    if (!_isIncome) {
+      final balanceError = provider.validateExpenseBalance(
+        amount: amount,
+        paymentMethod: effectiveAccount,
+      );
+      if (balanceError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(balanceError),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+    }
+
     final now = DateTime.now();
     final notesText = _notesController.text.trim();
 
@@ -371,6 +388,54 @@ class _ThemedTransactionFormScreenState
                                 ],
                               ),
                             ),
+                            if (!_isIncome) ...[
+                              const SizedBox(height: 10),
+                              Builder(
+                                builder: (context) {
+                                  final provider =
+                                      context.watch<TransactionProvider>();
+                                  final effectiveAcc =
+                                      _selectedBankAccount.trim().isEmpty
+                                          ? 'Cash Wallet'
+                                          : _selectedBankAccount.trim();
+                                  final spendable =
+                                      provider.availableExpenseLimitFor(
+                                    effectiveAcc,
+                                  );
+                                  final isZero = spendable <= 0;
+                                  final text = isZero
+                                      ? 'Balance is Rs 0.00 — Add balance to spend'
+                                      : (provider.isBalanceVisible
+                                          ? 'Available: ${TransactionItem.formatCurrency(spendable)}'
+                                          : 'Available: Rs ••••••');
+
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: (isZero
+                                              ? AppColors.error
+                                              : AppColors.primary)
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Text(
+                                      text,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: isZero
+                                            ? AppColors.error
+                                            : AppColors.primary,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ],
                         ),
                       ),
