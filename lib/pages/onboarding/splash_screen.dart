@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'onboarding_page.dart';
 
-
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -35,14 +34,9 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 2400),
     );
 
-    // S animation
     _sFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(
-        0.0,
-        0.35,
-        curve: Curves.easeIn,
-      ),
+      curve: const Interval(0.0, 0.35, curve: Curves.easeIn),
     );
 
     _sSlide = Tween<Offset>(
@@ -51,22 +45,13 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(
-          0.0,
-          0.35,
-          curve: Curves.easeOutBack,
-        ),
+        curve: const Interval(0.0, 0.35, curve: Curves.easeOutBack),
       ),
     );
 
-    // mart animation
     _martFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(
-        0.30,
-        0.65,
-        curve: Curves.easeIn,
-      ),
+      curve: const Interval(0.30, 0.65, curve: Curves.easeIn),
     );
 
     _martSlide = Tween<Offset>(
@@ -75,22 +60,13 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(
-          0.30,
-          0.65,
-          curve: Curves.easeOutBack,
-        ),
+        curve: const Interval(0.30, 0.65, curve: Curves.easeOutBack),
       ),
     );
 
-    // pend animation
     _pendFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(
-        0.60,
-        0.95,
-        curve: Curves.easeIn,
-      ),
+      curve: const Interval(0.60, 0.95, curve: Curves.easeIn),
     );
 
     _pendSlide = Tween<Offset>(
@@ -99,11 +75,7 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(
-          0.60,
-          0.95,
-          curve: Curves.easeOutBack,
-        ),
+        curve: const Interval(0.60, 0.95, curve: Curves.easeOutBack),
       ),
     );
 
@@ -112,7 +84,6 @@ class _SplashScreenState extends State<SplashScreen>
     navigateToOnboarding();
   }
 
-  // Navigate to Onboarding
   Future<void> navigateToOnboarding() async {
     await Future.delayed(const Duration(seconds: 5));
 
@@ -123,12 +94,7 @@ class _SplashScreenState extends State<SplashScreen>
       PageRouteBuilder(
         pageBuilder: (_, animation, secondaryAnimation) =>
             const OnboardingPage(),
-        transitionsBuilder: (
-          _,
-          animation,
-          secondaryAnimation,
-          child,
-        ) {
+        transitionsBuilder: (_, animation, secondaryAnimation, child) {
           return FadeTransition(
             opacity: animation,
             child: child,
@@ -147,49 +113,56 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final backgroundColors = isDark
+        ? const [
+            Color(0xFF071B12),
+            Color(0xFF10251A),
+            Color(0xFF193526),
+            Color(0xFF0B2115),
+          ]
+        : const [
+            Color(0xFFB8F0CC),
+            Color(0xFFD8F7E3),
+            Color(0xFFE8FAEE),
+            Color(0xFFB9EFD0),
+          ];
+
     return Scaffold(
+      backgroundColor: isDark
+          ? const Color(0xFF10251A)
+          : const Color(0xFFE8FAEE),
       body: SizedBox.expand(
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFB8F0CC),
-                Color(0xFFD8F7E3),
-                Color(0xFFE8FAEE),
-                Color(0xFFB9EFD0),
-              ],
+              colors: backgroundColors,
             ),
           ),
           child: Stack(
             children: [
-              // Background glow
               Positioned(
                 top: -100,
                 left: -100,
                 child: _glow(300),
               ),
-
               Positioned(
                 bottom: -100,
                 right: -100,
                 child: _glow(350),
               ),
-
-              // Animated SmartSpend Logo
               Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 25,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 25),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Large S animation
                         FadeTransition(
                           opacity: _sFade,
                           child: SlideTransition(
@@ -204,16 +177,11 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                           ),
                         ),
-
                         const SizedBox(width: 5),
-
-                        // mart and pend animations
                         Column(
                           mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // mart
                             FadeTransition(
                               opacity: _martFade,
                               child: SlideTransition(
@@ -228,8 +196,6 @@ class _SplashScreenState extends State<SplashScreen>
                                 ),
                               ),
                             ),
-
-                            // pend
                             FadeTransition(
                               opacity: _pendFade,
                               child: SlideTransition(
@@ -258,7 +224,6 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  // Background glow effect
   Widget _glow(double size) {
     return Container(
       width: size,

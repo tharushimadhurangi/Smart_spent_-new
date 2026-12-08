@@ -3,265 +3,109 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class PersonalInfoPage extends StatefulWidget {
+const Color smartGreen = Color(0xFF087A3D);
+const Color smartDarkGreen = Color(0xFF075D32);
+const Color smartMint = Color(0xFFEAF7EE);
+const Color smartBackground = Color(0xFFF3FAF6);
+
+class PersonalInfoPage extends StatelessWidget {
   const PersonalInfoPage({super.key});
 
   @override
-  State<PersonalInfoPage> createState() =>
-      _PersonalInfoPageState();
-}
-
-class _PersonalInfoPageState extends State<PersonalInfoPage> {
-  static const Color green = Color(0xFF087A3D);
-  static const Color darkGreen = Color(0xFF065F46);
-  static const Color lightGreen = Color(0xFFE5F5EC);
-  static const Color background = Color(0xFFF3FAF6);
-
-  final user = FirebaseAuth.instance.currentUser;
-
-  late TextEditingController nameController;
-  late TextEditingController emailController;
-
-  DateTime? selectedDate;
-  String gender = 'Female';
-  bool saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-
-    nameController = TextEditingController(
-      text: user?.displayName ?? '',
-    );
-
-    emailController = TextEditingController(
-      text: user?.email ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    nameController.dispose();
-    emailController.dispose();
-    super.dispose();
-  }
-
-  Future<void> selectDate() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: selectedDate ?? DateTime(2005, 1, 1),
-      firstDate: DateTime(1950),
-      lastDate: DateTime.now(),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: green,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (date != null) {
-      setState(() {
-        selectedDate = date;
-      });
-    }
-  }
-
-  Future<void> saveChanges() async {
-    if (nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your full name'),
-        ),
-      );
-      return;
-    }
-
-    setState(() {
-      saving = true;
-    });
-
-    try {
-      await user?.updateDisplayName(
-        nameController.text.trim(),
-      );
-
-      await user?.reload();
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully!'),
-          backgroundColor: green,
-        ),
-      );
-
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error updating profile: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          saving = false;
-        });
-      }
-    }
-  }
-
-  InputDecoration fieldDecoration({
-    required IconData icon,
-    Widget? suffix,
-  }) {
-    return InputDecoration(
-      prefixIcon: Icon(icon, color: green),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.all(17),
-
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: Color(0xFFDDE7E0),
-        ),
-      ),
-
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: Color(0xFFDDE7E0),
-        ),
-      ),
-
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: green,
-          width: 1.5,
-        ),
-      ),
-    );
-  }
-
-  Widget label(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF26352C),
-        ),
-      ),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    final String fullName =
+        user?.displayName?.trim().isNotEmpty == true
+            ? user!.displayName!
+            : 'Your Name';
+
+    final String email = user?.email ?? 'Email not available';
+
     return Scaffold(
-      backgroundColor: background,
-
+      backgroundColor: smartBackground,
       appBar: AppBar(
-        backgroundColor: background,
+        backgroundColor: smartBackground,
         elevation: 0,
-
         leading: IconButton(
           icon: const Icon(
-            Icons.arrow_back,
-            color: darkGreen,
+            Icons.arrow_back_ios_new,
+            color: smartDarkGreen,
           ),
           onPressed: () => Navigator.pop(context),
         ),
-
-        title: const SmartSpentPersonalLogo(),
+        title: smartSpentLogo(),
         centerTitle: true,
       ),
-
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-
+          padding: const EdgeInsets.all(22),
           child: Column(
             children: [
+              const SizedBox(height: 15),
               const Text(
                 'Personal Information',
                 style: TextStyle(
-                  fontSize: 26,
+                  fontSize: 25,
                   fontWeight: FontWeight.bold,
-                  color: darkGreen,
+                  color: smartDarkGreen,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               const Text(
-                'View and update your account details',
-                textAlign: TextAlign.center,
+                'Your account details',
                 style: TextStyle(
-                  color: Colors.black54,
                   fontSize: 14,
+                  color: Colors.black54,
                 ),
               ),
-
-              const SizedBox(height: 28),
+              const SizedBox(height: 35),
 
               // PROFILE PHOTO
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 65,
-                    backgroundColor: Colors.white,
-                    backgroundImage: user?.photoURL != null
-                        ? NetworkImage(user!.photoURL!)
-                        : null,
-                    child: user?.photoURL == null
-                        ? const Icon(
-                            Icons.person,
-                            size: 75,
-                            color: green,
-                          )
-                        : null,
-                  ),
-
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(11),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.camera_alt,
-                        color: green,
-                        size: 22,
-                      ),
-                    ),
-                  ),
-                ],
+              CircleAvatar(
+                radius: 65,
+                backgroundColor: Colors.white,
+                backgroundImage: user?.photoURL != null
+                    ? NetworkImage(user!.photoURL!)
+                    : null,
+                child: user?.photoURL == null
+                    ? const Icon(
+                        Icons.person,
+                        size: 75,
+                        color: smartGreen,
+                      )
+                    : null,
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 18),
 
-              // INFORMATION FORM
+              Text(
+                fullName,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: smartDarkGreen,
+                ),
+              ),
+
+              const SizedBox(height: 6),
+
+              Text(
+                email,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.black54,
+                ),
+              ),
+
+              const SizedBox(height: 35),
+
+              // ACCOUNT DETAILS CARD
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
-
+                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(25),
@@ -273,109 +117,66 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
                     ),
                   ],
                 ),
-
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    label('Full Name'),
-
-                    TextField(
-                      controller: nameController,
-                      decoration: fieldDecoration(
-                        icon: Icons.person_outline,
+                    const Text(
+                      'Account Details',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: smartDarkGreen,
                       ),
+                    ),
+                    const SizedBox(height: 25),
+
+                    detailItem(
+                      icon: Icons.person_outline,
+                      label: 'Full Name',
+                      value: fullName,
                     ),
 
                     const SizedBox(height: 22),
 
-                    label('Email'),
-
-                    TextField(
-                      controller: emailController,
-                      readOnly: true,
-                      decoration: fieldDecoration(
-                        icon: Icons.email_outlined,
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    label('Date of Birth'),
-
-                    InkWell(
-                      onTap: selectDate,
-                      child: InputDecorator(
-                        decoration: fieldDecoration(
-                          icon: Icons.calendar_month,
-                          suffix: const Icon(
-                            Icons.calendar_month,
-                            color: green,
-                          ),
-                        ),
-
-                        child: Text(
-                          selectedDate == null
-                              ? 'Select date of birth'
-                              : '${selectedDate!.year}-${selectedDate!.month.toString().padLeft(2, '0')}-${selectedDate!.day.toString().padLeft(2, '0')}',
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    label('Gender'),
-
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        genderOption('Female'),
-                        genderOption('Male'),
-                        genderOption('Other'),
-                      ],
+                    detailItem(
+                      icon: Icons.email_outlined,
+                      label: 'Email Address',
+                      value: email,
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 25),
 
-              // SAVE BUTTON
-              SizedBox(
+              // INFORMATION NOTE
+              Container(
                 width: double.infinity,
-                height: 58,
-
-                child: ElevatedButton.icon(
-                  onPressed: saving ? null : saveChanges,
-
-                  icon: saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.check_circle_outline,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: smartMint,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.verified_user_outlined,
+                      color: smartGreen,
+                      size: 25,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'These details were provided when you created your SmartSpent account.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: smartDarkGreen,
+                          height: 1.5,
                         ),
-
-                  label: Text(
-                    saving ? 'Saving...' : 'Save Changes',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: green,
-                    foregroundColor: Colors.white,
-
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -385,66 +186,92 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
     );
   }
 
-  Widget genderOption(String value) {
-    final isSelected = gender == value;
-
-    return ChoiceChip(
-      label: Text(value),
-      selected: isSelected,
-      selectedColor: green,
-
-      labelStyle: TextStyle(
-        color: isSelected ? Colors.white : Colors.black87,
-      ),
-
-      onSelected: (_) {
-        setState(() {
-          gender = value;
-        });
-      },
+  // DETAIL ITEM
+  Widget detailItem({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Colors.black54,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FBF9),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: const Color(0xFFDDE9E0),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: smartGreen,
+                size: 23,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.verified,
+                color: smartGreen,
+                size: 19,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
-}
 
-// SPLASH SCREEN LOGO STYLE
-class SmartSpentPersonalLogo extends StatelessWidget {
-  const SmartSpentPersonalLogo({super.key});
-
-  @override
-  Widget build(BuildContext context) {
+  // SMARTSPENT LOGO
+  Widget smartSpentLogo() {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           'S',
           style: GoogleFonts.lilitaOne(
-            fontSize: 48,
-            height: 0.9,
-            color: const Color(0xFF087A3D),
+            fontSize: 40,
+            color: smartGreen,
           ),
         ),
-
         const SizedBox(width: 2),
-
         Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'mart',
               style: GoogleFonts.lilitaOne(
-                fontSize: 17,
-                height: 0.95,
-                color: const Color(0xFF087A3D),
+                fontSize: 15,
+                color: smartGreen,
               ),
             ),
-
             Text(
               'pend',
               style: GoogleFonts.lilitaOne(
-                fontSize: 17,
-                height: 0.95,
-                color: const Color(0xFF087A3D),
+                fontSize: 15,
+                color: smartGreen,
               ),
             ),
           ],

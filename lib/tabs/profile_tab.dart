@@ -1,8 +1,12 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import 'package:smart_spent_new/pages/profile/personal_info_page.dart';
+import 'package:smart_spent_new/pages/profile/appearance_page.dart';
 
 // SmartSpent Colors
 const Color smartGreen = Color(0xFF087A3D);
@@ -59,27 +63,185 @@ class SmartSpentLogo extends StatelessWidget {
 }
 
 // PROFILE TAB
-class ProfileTab extends StatelessWidget {
+class ProfileTab extends StatefulWidget {
   const ProfileTab({super.key});
 
   @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  User? user;
+  bool uploading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    user = FirebaseAuth.instance.currentUser;
+  }
+
+  // REFRESH PROFILE
+  Future<void> refreshProfile() async {
+    await FirebaseAuth.instance.currentUser?.reload();
+
+    if (!mounted) return;
+
+    setState(() {
+      user = FirebaseAuth.instance.currentUser;
+    });
+  }
+
+  // OPEN PERSONAL INFORMATION
+  Future<void> openPersonalInfo() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PersonalInfoPage(),
+      ),
+    );
+
+    await refreshProfile();
+  }
+
+  // PICK IMAGE FROM GALLERY AND UPLOAD
+  Future<void> pickProfileImage() async {
+    if (uploading) return;
+
+    try {
+      final XFile? image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 800,
+      );
+
+      if (image == null) return;
+
+      final currentUser = FirebaseAuth.instance.currentUser;
+
+      if (currentUser == null) {
+        showMessage('Please login first');
+        return;
+      }
+
+      setState(() {
+        uploading = true;
+      });
+
+      // Read image bytes (works on Web and Mobile)
+      final bytes = await image.readAsBytes();
+
+      // Firebase Storage reference
+      final Reference ref = FirebaseStorage.instance
+          .ref()
+          .child('profile_images')
+          .child(currentUser.uid)
+          .child('profile.jpg');
+
+      // Upload image
+      await ref.putData(
+        bytes,
+        SettableMetadata(
+          contentType: 'image/jpeg',
+        ),
+      );
+
+      // Get uploaded image URL
+      final String photoURL = await ref.getDownloadURL();
+
+      // Update Firebase Auth profile
+      await currentUser.updatePhotoURL(photoURL);
+
+      // Update Firestore user data
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .set({
+        'uid': currentUser.uid,
+        'name': currentUser.displayName ?? '',
+        'email': currentUser.email ?? '',
+        'photoURL': photoURL,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      // Refresh Firebase Auth user
+      await currentUser.reload();
+
+      if (!mounted) return;
+
+      setState(() {
+        user = FirebaseAuth.instance.currentUser;
+      });
+
+      showMessage('Profile picture updated successfully!');
+    } on FirebaseException catch (e) {
+      debugPrint('Firebase Error Code: ${e.code}');
+      debugPrint('Firebase Error Message: ${e.message}');
+
+      if (mounted) {
+        showMessage('Upload failed: ${e.code}');
+      }
+    } catch (e) {
+      debugPrint('Profile Image Error: $e');
+
+      if (mounted) {
+        showMessage('Image upload failed. Please try again.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          uploading = false;
+        });
+      }
+    }
+  }
+
+  // SNACKBAR
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: smartGreen,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final currentUser = user;
+    final String? imageUrl = currentUser?.photoURL;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final pageBackground =
+        isDark ? const Color(0xFF10251A) : smartBackground;
+
+    final cardBackground =
+        isDark ? const Color(0xFF193526) : Colors.white;
+
+    final headingColor =
+        isDark ? const Color(0xFF81C995) : smartDarkGreen;
+
+    final primaryText =
+        isDark ? const Color(0xFFF2F8F3) : Colors.black87;
+
+    final secondaryText =
+        isDark ? const Color(0xFFB5C8B9) : Colors.grey;
+
+    final iconTileBackground =
+        isDark ? const Color(0xFF244A33) : smartLightGreen;
 
     return Scaffold(
-      backgroundColor: smartBackground,
+      backgroundColor: pageBackground,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Removed duplicate APP HEADER.
-              // MainLayout already displays the app header.
-
+              // MAIN LAYOUT HEADER IS ALREADY DISPLAYED
               const SizedBox(height: 10),
 
-              // PROFILE HEADER
+              // PROFILE HEADER CARD
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -104,10 +266,11 @@ class ProfileTab extends StatelessWidget {
                         CircleAvatar(
                           radius: 58,
                           backgroundColor: Colors.white,
-                          backgroundImage: user?.photoURL != null
-                              ? NetworkImage(user!.photoURL!)
-                              : null,
-                          child: user?.photoURL == null
+                          backgroundImage:
+                              imageUrl != null && imageUrl.isNotEmpty
+                                  ? NetworkImage(imageUrl)
+                                  : null,
+                          child: imageUrl == null || imageUrl.isEmpty
                               ? const Icon(
                                   Icons.person,
                                   size: 65,
@@ -115,27 +278,44 @@ class ProfileTab extends StatelessWidget {
                                 )
                               : null,
                         ),
+
+                        // CAMERA BUTTON
                         Positioned(
                           bottom: 0,
                           right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.camera_alt,
-                              color: smartGreen,
-                              size: 20,
+                          child: InkWell(
+                            onTap: uploading ? null : pickProfileImage,
+                            borderRadius: BorderRadius.circular(50),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: uploading
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: smartGreen,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.camera_alt,
+                                      color: smartGreen,
+                                      size: 20,
+                                    ),
                             ),
                           ),
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 17),
+
                     Text(
-                      user?.displayName ?? 'SmartSpent User',
+                      currentUser?.displayName ?? 'SmartSpent User',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
@@ -143,9 +323,11 @@ class ProfileTab extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+
                     const SizedBox(height: 8),
+
                     Text(
-                      user?.email ?? '',
+                      currentUser?.email ?? '',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
@@ -159,12 +341,12 @@ class ProfileTab extends StatelessWidget {
               const SizedBox(height: 28),
 
               // ACCOUNT
-              const Text(
+              Text(
                 'Account',
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
-                  color: smartDarkGreen,
+                  color: headingColor,
                 ),
               ),
 
@@ -173,26 +355,24 @@ class ProfileTab extends StatelessWidget {
               profileMenuCard(
                 icon: Icons.person_outline,
                 title: 'Personal Information',
-                subtitle: 'View and update your account details',
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const PersonalInfoPage(),
-                    ),
-                  );
-                },
+                subtitle: 'View your account details',
+                onTap: openPersonalInfo,
+                cardColor: cardBackground,
+                iconBackground: iconTileBackground,
+                titleColor: primaryText,
+                subtitleColor: secondaryText,
+                trailingColor: secondaryText,
               ),
 
               const SizedBox(height: 25),
 
               // PREFERENCES
-              const Text(
+              Text(
                 'Preferences',
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
-                  color: smartDarkGreen,
+                  color: headingColor,
                 ),
               ),
 
@@ -203,12 +383,18 @@ class ProfileTab extends StatelessWidget {
                 title: 'Appearance',
                 subtitle: 'Customize your app experience',
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Appearance page coming soon'),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AppearancePage(),
                     ),
                   );
                 },
+                cardColor: cardBackground,
+                iconBackground: iconTileBackground,
+                titleColor: primaryText,
+                subtitleColor: secondaryText,
+                trailingColor: secondaryText,
               ),
 
               profileMenuCard(
@@ -222,6 +408,11 @@ class ProfileTab extends StatelessWidget {
                     ),
                   );
                 },
+                cardColor: cardBackground,
+                iconBackground: iconTileBackground,
+                titleColor: primaryText,
+                subtitleColor: secondaryText,
+                trailingColor: secondaryText,
               ),
 
               const SizedBox(height: 25),
@@ -260,6 +451,12 @@ class ProfileTab extends StatelessWidget {
 
                     if (confirm == true) {
                       await FirebaseAuth.instance.signOut();
+
+                      if (mounted) {
+                        setState(() {
+                          user = null;
+                        });
+                      }
                     }
                   },
                   icon: const Icon(Icons.logout),
@@ -271,7 +468,8 @@ class ProfileTab extends StatelessWidget {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
+                    backgroundColor:
+                        isDark ? const Color(0xFF193526) : Colors.white,
                     foregroundColor: Colors.red,
                     elevation: 2,
                     padding: const EdgeInsets.symmetric(
@@ -286,12 +484,12 @@ class ProfileTab extends StatelessWidget {
 
               const SizedBox(height: 25),
 
-              const Center(
+              Center(
                 child: Text(
                   'SmartSpent • Manage your money smartly',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.grey,
+                    color: secondaryText,
                   ),
                 ),
               ),
@@ -309,11 +507,16 @@ Widget profileMenuCard({
   required String title,
   required String subtitle,
   required VoidCallback onTap,
+  required Color cardColor,
+  required Color iconBackground,
+  required Color titleColor,
+  required Color subtitleColor,
+  required Color trailingColor,
 }) {
   return Container(
     margin: const EdgeInsets.only(bottom: 12),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: cardColor,
       borderRadius: BorderRadius.circular(20),
       boxShadow: [
         BoxShadow(
@@ -333,7 +536,7 @@ Widget profileMenuCard({
         width: 55,
         height: 55,
         decoration: BoxDecoration(
-          color: smartLightGreen,
+          color: iconBackground,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Icon(
@@ -344,25 +547,25 @@ Widget profileMenuCard({
       ),
       title: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 16,
-          color: Colors.black87,
+          color: titleColor,
         ),
       ),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Text(
           subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: Colors.grey,
+            color: subtitleColor,
           ),
         ),
       ),
-      trailing: const Icon(
+      trailing: Icon(
         Icons.chevron_right,
-        color: Colors.black54,
+        color: trailingColor,
       ),
     ),
   );

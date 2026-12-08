@@ -1,511 +1,244 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smart_spent_new/theme/app_theme.dart';
 
-class AppearancePage extends StatefulWidget {
+class AppearancePage extends StatelessWidget {
   const AppearancePage({super.key});
 
   @override
-  State<AppearancePage> createState() => _AppearancePageState();
-}
-
-class _AppearancePageState extends State<AppearancePage> {
-  static const Color green = Color(0xFF087A3D);
-  static const Color darkGreen = Color(0xFF065F46);
-  static const Color lightGreen = Color(0xFFE5F5EC);
-
-  bool darkMode = false;
-  String selectedColor = 'Green';
-
-  final List<Map<String, dynamic>> colors = [
-    {'name': 'Green', 'color': Color(0xFF087A3D)},
-    {'name': 'Blue', 'color': Color(0xFF246BCE)},
-    {'name': 'Purple', 'color': Color(0xFF7B42C1)},
-    {'name': 'Orange', 'color': Color(0xFFEF8527)},
-  ];
-
-  @override
   Widget build(BuildContext context) {
-    final background = darkMode
-        ? const Color(0xFF121B17)
-        : const Color(0xFFF3FAF6);
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppTheme.themeMode,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark;
+        final theme = Theme.of(context);
+        final green = theme.colorScheme.primary;
 
-    final cardColor = darkMode
-        ? const Color(0xFF202B25)
-        : Colors.white;
-
-    final textColor = darkMode
-        ? Colors.white
-        : const Color(0xFF17231D);
-
-    return Scaffold(
-      backgroundColor: background,
-
-      appBar: AppBar(
-        backgroundColor: background,
-        elevation: 0,
-
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back,
-            color: darkMode ? Colors.white : darkGreen,
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              'Appearance',
+              style: GoogleFonts.nunito(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
           ),
-          onPressed: () => Navigator.pop(context),
-        ),
-
-        title: const AppearanceSmartSpentLogo(),
-
-        centerTitle: true,
-      ),
-
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-
-              const SizedBox(height: 10),
-
-              Text(
-                'Appearance',
-                style: TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                'Customize your SmartSpent experience',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: darkMode ? Colors.white70 : Colors.black54,
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // THEME SECTION
-              Text(
-                'Theme',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(22),
-                ),
-
-                child: Column(
-                  children: [
-
-                    // LIGHT MODE
-                    themeOption(
-                      icon: Icons.light_mode_outlined,
-                      title: 'Light Mode',
-                      subtitle: 'Clean and bright appearance',
-                      selected: !darkMode,
-                      onTap: () {
-                        setState(() {
-                          darkMode = false;
-                        });
-                      },
-                      cardColor: cardColor,
-                      textColor: textColor,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Make SmartSpent yours',
+                    style: GoogleFonts.nunito(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      color: theme.colorScheme.onSurface,
                     ),
-
-                    const Divider(height: 25),
-
-                    // DARK MODE
-                    themeOption(
-                      icon: Icons.dark_mode_outlined,
-                      title: 'Dark Mode',
-                      subtitle: 'Comfortable dark appearance',
-                      selected: darkMode,
-                      onTap: () {
-                        setState(() {
-                          darkMode = true;
-                        });
-                      },
-                      cardColor: cardColor,
-                      textColor: textColor,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Choose your preferred app appearance.',
+                    style: GoogleFonts.nunito(
+                      fontSize: 15,
+                      color: theme.textTheme.bodyMedium?.color,
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                  const SizedBox(height: 30),
+                  Text(
+                    'THEME MODE',
+                    style: GoogleFonts.nunito(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                      color: green,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
 
-              const SizedBox(height: 28),
-
-              // ACCENT COLOR SECTION
-              Text(
-                'Accent Color',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                'Choose your favorite app color',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: darkMode ? Colors.white70 : Colors.black54,
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              Container(
-                padding: const EdgeInsets.all(20),
-
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(22),
-                ),
-
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-
-                  children: colors.map((item) {
-                    final color = item['color'] as Color;
-                    final name = item['name'] as String;
-
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          selectedColor = name;
-                        });
-                      },
-
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-
-                              border: Border.all(
-                                color: selectedColor == name
-                                    ? textColor
-                                    : Colors.transparent,
-                                width: 3,
-                              ),
-                            ),
-
-                            child: selectedColor == name
-                                ? const Icon(
-                                    Icons.check,
-                                    color: Colors.white,
-                                  )
-                                : null,
-                          ),
-
-                          const SizedBox(height: 8),
-
-                          Text(
-                            name,
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // PREVIEW SECTION
-              Text(
-                'Preview',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(22),
-                ),
-
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-
-                    Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-
-                          decoration: BoxDecoration(
-                            color: lightGreen,
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-
-                          child: Icon(
-                            Icons.account_balance_wallet,
-                            color: colors.firstWhere(
-                              (item) => item['name'] == selectedColor,
-                            )['color'],
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ThemeOptionCard(
+                          title: 'Light Mode',
+                          subtitle: 'Bright & clean',
+                          icon: Icons.light_mode_rounded,
+                          selected: !isDark,
+                          isDarkPreview: false,
+                          onTap: () {
+                            AppTheme.themeMode.value = ThemeMode.light;
+                          },
                         ),
+                      ),
+                      const SizedBox(width: 15),
+                      Expanded(
+                        child: _ThemeOptionCard(
+                          title: 'Dark Mode',
+                          subtitle: 'Easy on eyes',
+                          icon: Icons.dark_mode_rounded,
+                          selected: isDark,
+                          isDarkPreview: true,
+                          onTap: () {
+                            AppTheme.themeMode.value = ThemeMode.dark;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
 
-                        const SizedBox(width: 15),
+                  const SizedBox(height: 25),
 
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: green.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: green,
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Total Balance',
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 14,
-                                ),
-                              ),
-
-                              const SizedBox(height: 5),
-
-                              Text(
-                                'Rs. 125,000.00',
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            'Theme changes apply instantly to the app.',
+                            style: GoogleFonts.nunito(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ],
                     ),
+                  ),
 
-                    const SizedBox(height: 22),
+                  const SizedBox(height: 30),
 
-                    Container(
-                      width: double.infinity,
-                      height: 48,
-
-                      decoration: BoxDecoration(
-                        color: colors.firstWhere(
-                          (item) => item['name'] == selectedColor,
-                        )['color'],
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-
-                      child: const Center(
-                        child: Text(
-                          'Preview Button',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '${isDark ? 'Dark' : 'Light'} mode selected!',
+                            ),
                           ),
+                        );
+                      },
+                      child: Text(
+                        'Save Preferences',
+                        style: GoogleFonts.nunito(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 30),
-
-              // SAVE BUTTON
-              SizedBox(
-                width: double.infinity,
-                height: 58,
-
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Appearance preferences selected',
-                        ),
-                        backgroundColor: green,
-                      ),
-                    );
-                  },
-
-                  icon: const Icon(Icons.check_circle_outline),
-
-                  label: const Text(
-                    'Save Preferences',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.firstWhere(
-                      (item) => item['name'] == selectedColor,
-                    )['color'],
-
-                    foregroundColor: Colors.white,
-
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget themeOption({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool selected,
-    required VoidCallback onTap,
-    required Color cardColor,
-    required Color textColor,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-
-      child: Row(
-        children: [
-
-          Container(
-            width: 50,
-            height: 50,
-
-            decoration: BoxDecoration(
-              color: lightGreen,
-              borderRadius: BorderRadius.circular(15),
-            ),
-
-            child: Icon(
-              icon,
-              color: green,
-              size: 27,
             ),
           ),
-
-          const SizedBox(width: 15),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: textColor,
-                  ),
-                ),
-
-                const SizedBox(height: 5),
-
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: darkMode ? Colors.white70 : Colors.black54,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          Icon(
-            selected
-                ? Icons.radio_button_checked
-                : Icons.radio_button_off,
-
-            color: selected ? green : Colors.grey,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-// LOGO
-class AppearanceSmartSpentLogo extends StatelessWidget {
-  const AppearanceSmartSpentLogo({super.key});
+class _ThemeOptionCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final bool isDarkPreview;
+  final VoidCallback onTap;
+
+  const _ThemeOptionCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.isDarkPreview,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    final theme = Theme.of(context);
+    final green = theme.colorScheme.primary;
 
-      children: [
-        Text(
-          'S',
-          style: GoogleFonts.lilitaOne(
-            fontSize: 48,
-            height: 0.9,
-            color: const Color(0xFF087A3D),
+    final previewBackground =
+        isDarkPreview ? const Color(0xFF10251A) : const Color(0xFFF4F8F5);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: theme.cardTheme.color ?? theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? green : theme.dividerColor,
+            width: selected ? 2 : 1,
           ),
         ),
-
-        const SizedBox(width: 2),
-
-        Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-
           children: [
-            Text(
-              'mart',
-              style: GoogleFonts.lilitaOne(
-                fontSize: 17,
-                height: 0.95,
-                color: const Color(0xFF087A3D),
+            Container(
+              height: 105,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: previewBackground,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                icon,
+                size: 40,
+                color: green,
               ),
             ),
-
+            const SizedBox(height: 13),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: GoogleFonts.nunito(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: green,
+                    size: 20,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
             Text(
-              'pend',
-              style: GoogleFonts.lilitaOne(
-                fontSize: 17,
-                height: 0.95,
-                color: const Color(0xFF087A3D),
+              subtitle,
+              style: GoogleFonts.nunito(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: theme.textTheme.bodyMedium?.color,
               ),
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 }
