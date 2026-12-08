@@ -1,6 +1,6 @@
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppearancePage extends StatefulWidget {
   const AppearancePage({super.key});
@@ -10,431 +10,502 @@ class AppearancePage extends StatefulWidget {
 }
 
 class _AppearancePageState extends State<AppearancePage> {
-  static const Color green = Color(0xFF08794F);
+  static const Color green = Color(0xFF087A3D);
   static const Color darkGreen = Color(0xFF065F46);
   static const Color lightGreen = Color(0xFFE5F5EC);
 
-  String selectedTheme = 'Light';
-  bool isLoading = true;
+  bool darkMode = false;
+  String selectedColor = 'Green';
+
+  final List<Map<String, dynamic>> colors = [
+    {'name': 'Green', 'color': Color(0xFF087A3D)},
+    {'name': 'Blue', 'color': Color(0xFF246BCE)},
+    {'name': 'Purple', 'color': Color(0xFF7B42C1)},
+    {'name': 'Orange', 'color': Color(0xFFEF8527)},
+  ];
 
   @override
-  void initState() {
-    super.initState();
-    loadTheme();
-  }
+  Widget build(BuildContext context) {
+    final background = darkMode
+        ? const Color(0xFF121B17)
+        : const Color(0xFFF3FAF6);
 
-  Future<void> loadTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    setState(() {
-      selectedTheme = prefs.getString('appearance_theme') ?? 'Light';
-      isLoading = false;
-    });
-  }
-
-  Future<void> selectTheme(String theme) async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString('appearance_theme', theme);
-
-    setState(() {
-      selectedTheme = theme;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$theme theme selected'),
-        backgroundColor: green,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  Widget buildThemeOption({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required String theme,
-    required Color previewColor,
-    required Color previewBackground,
-  }) {
-    final isSelected = selectedTheme == theme;
-
-    return GestureDetector(
-      onTap: () => selectTheme(theme),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: isSelected ? green : const Color(0xFFE3EBE5),
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: [
-            if (isSelected)
-              BoxShadow(
-                color: green.withOpacity(0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 65,
-              height: 65,
-              decoration: BoxDecoration(
-                color: previewBackground,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(
-                icon,
-                color: previewColor,
-                size: 32,
-              ),
-            ),
-
-            const SizedBox(width: 16),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF17231D),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF77857D),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 25,
-              height: 25,
-              decoration: BoxDecoration(
-                color: isSelected ? green : Colors.transparent,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected
-                      ? green
-                      : const Color(0xFFCBD5CE),
-                  width: 2,
-                ),
-              ),
-              child: isSelected
-                  ? const Icon(
-                      Icons.check,
-                      size: 16,
-                      color: Colors.white,
-                    )
-                  : null,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget buildPreview() {
-    final isDark = selectedTheme == 'Dark';
-
-    final cardColor = isDark
-        ? const Color(0xFF26352E)
+    final cardColor = darkMode
+        ? const Color(0xFF202B25)
         : Colors.white;
 
-    final textColor = isDark
+    final textColor = darkMode
         ? Colors.white
         : const Color(0xFF17231D);
 
-    final backgroundColor = isDark
-        ? const Color(0xFF142019)
-        : const Color(0xFFF0FAF5);
+    return Scaffold(
+      backgroundColor: background,
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(24),
+      appBar: AppBar(
+        backgroundColor: background,
+        elevation: 0,
+
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back,
+            color: darkMode ? Colors.white : darkGreen,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+
+        title: const AppearanceSmartSpentLogo(),
+
+        centerTitle: true,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+
+              const SizedBox(height: 10),
+
+              Text(
+                'Appearance',
+                style: TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                'Customize your SmartSpent experience',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: darkMode ? Colors.white70 : Colors.black54,
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // THEME SECTION
+              Text(
+                'Theme',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+
+                child: Column(
+                  children: [
+
+                    // LIGHT MODE
+                    themeOption(
+                      icon: Icons.light_mode_outlined,
+                      title: 'Light Mode',
+                      subtitle: 'Clean and bright appearance',
+                      selected: !darkMode,
+                      onTap: () {
+                        setState(() {
+                          darkMode = false;
+                        });
+                      },
+                      cardColor: cardColor,
+                      textColor: textColor,
+                    ),
+
+                    const Divider(height: 25),
+
+                    // DARK MODE
+                    themeOption(
+                      icon: Icons.dark_mode_outlined,
+                      title: 'Dark Mode',
+                      subtitle: 'Comfortable dark appearance',
+                      selected: darkMode,
+                      onTap: () {
+                        setState(() {
+                          darkMode = true;
+                        });
+                      },
+                      cardColor: cardColor,
+                      textColor: textColor,
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // ACCENT COLOR SECTION
+              Text(
+                'Accent Color',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                'Choose your favorite app color',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: darkMode ? Colors.white70 : Colors.black54,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              Container(
+                padding: const EdgeInsets.all(20),
+
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+
+                  children: colors.map((item) {
+                    final color = item['color'] as Color;
+                    final name = item['name'] as String;
+
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          selectedColor = name;
+                        });
+                      },
+
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+
+                              border: Border.all(
+                                color: selectedColor == name
+                                    ? textColor
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+
+                            child: selectedColor == name
+                                ? const Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          Text(
+                            name,
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // PREVIEW SECTION
+              Text(
+                'Preview',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(22),
+
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+
+                          decoration: BoxDecoration(
+                            color: lightGreen,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+
+                          child: Icon(
+                            Icons.account_balance_wallet,
+                            color: colors.firstWhere(
+                              (item) => item['name'] == selectedColor,
+                            )['color'],
+                          ),
+                        ),
+
+                        const SizedBox(width: 15),
+
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Total Balance',
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 14,
+                                ),
+                              ),
+
+                              const SizedBox(height: 5),
+
+                              Text(
+                                'Rs. 125,000.00',
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    Container(
+                      width: double.infinity,
+                      height: 48,
+
+                      decoration: BoxDecoration(
+                        color: colors.firstWhere(
+                          (item) => item['name'] == selectedColor,
+                        )['color'],
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+
+                      child: const Center(
+                        child: Text(
+                          'Preview Button',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              // SAVE BUTTON
+              SizedBox(
+                width: double.infinity,
+                height: 58,
+
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Appearance preferences selected',
+                        ),
+                        backgroundColor: green,
+                      ),
+                    );
+                  },
+
+                  icon: const Icon(Icons.check_circle_outline),
+
+                  label: const Text(
+                    'Save Preferences',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors.firstWhere(
+                      (item) => item['name'] == selectedColor,
+                    )['color'],
+
+                    foregroundColor: Colors.white,
+
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget themeOption({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+    required Color cardColor,
+    required Color textColor,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(15),
+
+      child: Row(
         children: [
-          Text(
-            'Live Preview',
-            style: TextStyle(
-              fontSize: 14,
-              color: textColor.withOpacity(0.7),
-              fontWeight: FontWeight.w600,
+
+          Container(
+            width: 50,
+            height: 50,
+
+            decoration: BoxDecoration(
+              color: lightGreen,
+              borderRadius: BorderRadius.circular(15),
+            ),
+
+            child: Icon(
+              icon,
+              color: green,
+              size: 27,
             ),
           ),
 
-          const SizedBox(height: 15),
+          const SizedBox(width: 15),
 
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 12,
-                ),
-              ],
-            ),
-            child: Row(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: lightGreen,
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: const Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: green,
-                    size: 25,
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: textColor,
                   ),
                 ),
 
-                const SizedBox(width: 14),
+                const SizedBox(height: 5),
 
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'SmartSpent',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'Manage your expenses',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: textColor.withOpacity(0.6),
-                        ),
-                      ),
-                    ],
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: darkMode ? Colors.white70 : Colors.black54,
                   ),
-                ),
-
-                const Icon(
-                  Icons.check_circle,
-                  color: green,
                 ),
               ],
             ),
+          ),
+
+          Icon(
+            selected
+                ? Icons.radio_button_checked
+                : Icons.radio_button_off,
+
+            color: selected ? green : Colors.grey,
           ),
         ],
       ),
     );
   }
+}
+
+// LOGO
+class AppearanceSmartSpentLogo extends StatelessWidget {
+  const AppearanceSmartSpentLogo({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5FAF7),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
 
-      appBar: AppBar(
-        backgroundColor: green,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Appearance',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
+      children: [
+        Text(
+          'S',
+          style: GoogleFonts.lilitaOne(
+            fontSize: 48,
+            height: 0.9,
+            color: const Color(0xFF087A3D),
           ),
         ),
-      ),
 
-      body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(
-                color: green,
-              ),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(25),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [green, darkGreen],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(26),
-                      boxShadow: [
-                        BoxShadow(
-                          color: green.withOpacity(0.18),
-                          blurRadius: 18,
-                          offset: const Offset(0, 7),
-                        ),
-                      ],
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.palette_outlined,
-                          color: Colors.white,
-                          size: 38,
-                        ),
-                        SizedBox(height: 18),
-                        Text(
-                          'Personalize Your App',
-                          style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Choose the look and feel that suits you.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+        const SizedBox(width: 2),
 
-                  const SizedBox(height: 30),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
 
-                  const Text(
-                    'Theme Mode',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: darkGreen,
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  const Text(
-                    'Select your preferred app appearance.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF78857D),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  buildThemeOption(
-                    title: 'Light Mode',
-                    subtitle: 'Clean and bright appearance',
-                    icon: Icons.light_mode_outlined,
-                    theme: 'Light',
-                    previewColor: green,
-                    previewBackground: lightGreen,
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  buildThemeOption(
-                    title: 'Dark Mode',
-                    subtitle: 'Comfortable in low light',
-                    icon: Icons.dark_mode_outlined,
-                    theme: 'Dark',
-                    previewColor: Colors.white,
-                    previewBackground: const Color(0xFF26352E),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  buildThemeOption(
-                    title: 'System Default',
-                    subtitle: 'Follow your device settings',
-                    icon: Icons.settings_suggest_outlined,
-                    theme: 'System',
-                    previewColor: green,
-                    previewBackground: const Color(0xFFE5F5EC),
-                  ),
-
-                  const SizedBox(height: 30),
-
-                  const Text(
-                    'Preview',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: darkGreen,
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  buildPreview(),
-
-                  const SizedBox(height: 25),
-
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: lightGreen,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: green,
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Your appearance preference is saved on this device.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: darkGreen,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 30),
-                ],
+          children: [
+            Text(
+              'mart',
+              style: GoogleFonts.lilitaOne(
+                fontSize: 17,
+                height: 0.95,
+                color: const Color(0xFF087A3D),
               ),
             ),
+
+            Text(
+              'pend',
+              style: GoogleFonts.lilitaOne(
+                fontSize: 17,
+                height: 0.95,
+                color: const Color(0xFF087A3D),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -1,246 +1,108 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:google_fonts/google_fonts.dart';
 import 'package:smart_spent_new/pages/profile/personal_info_page.dart';
-import 'package:smart_spent_new/pages/profile/appearance_page.dart';
 
-class ProfileTab extends StatelessWidget {
-  const ProfileTab({super.key});
+// SmartSpent Colors
+const Color smartGreen = Color(0xFF087A3D);
+const Color smartDarkGreen = Color(0xFF065F46);
+const Color smartLightGreen = Color(0xFFE5F5EC);
+const Color smartBackground = Color(0xFFF3FAF6);
 
-  static const Color green = Color(0xFF08794F);
-  static const Color darkGreen = Color(0xFF065F46);
-  static const Color lightGreen = Color(0xFFE5F5EC);
-  static const Color background = Color(0xFFF5FAF7);
+// SmartSpent Logo
+class SmartSpentLogo extends StatelessWidget {
+  final double size;
 
-  void showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: green,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+  const SmartSpentLogo({super.key, this.size = 45});
 
-  void openPersonalInfo(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const PersonalInfoPage(),
-      ),
-    );
-  }
-
-  void openAppearance(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const AppearancePage(),
-      ),
-    );
-  }
-
-  Future<void> logout(BuildContext context) async {
-    await FirebaseAuth.instance.signOut();
-
-    if (!context.mounted) return;
-
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      '/login',
-      (route) => false,
-    );
-  }
-
-  Widget menuItem({
-    required BuildContext context,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 16,
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          'S',
+          style: GoogleFonts.lilitaOne(
+            fontSize: size,
+            height: 0.9,
+            color: smartGreen,
+          ),
         ),
-        child: Row(
+        const SizedBox(width: 2),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: lightGreen,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: Icon(
-                icon,
-                color: green,
-                size: 24,
+            Text(
+              'mart',
+              style: GoogleFonts.lilitaOne(
+                fontSize: size * 0.35,
+                height: 0.95,
+                color: smartGreen,
               ),
             ),
-
-            const SizedBox(width: 14),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF17231D),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF78857D),
-                    ),
-                  ),
-                ],
+            Text(
+              'pend',
+              style: GoogleFonts.lilitaOne(
+                fontSize: size * 0.35,
+                height: 0.95,
+                color: smartGreen,
               ),
-            ),
-
-            const Icon(
-              Icons.chevron_right,
-              color: Color(0xFF78857D),
-              size: 25,
             ),
           ],
         ),
-      ),
+      ],
     );
   }
+}
 
-  Widget menuSection({
-    required BuildContext context,
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: const Color(0xFFE5EEE8),
-        ),
-      ),
-      child: Column(
-        children: children,
-      ),
-    );
-  }
+// PROFILE TAB
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({super.key});
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
 
-    final displayName = user?.displayName ?? 'SmartSpent User';
-    final email = user?.email ?? '';
-
     return Scaffold(
-      backgroundColor: background,
-
-      appBar: AppBar(
-        backgroundColor: background,
-        foregroundColor: darkGreen,
-        elevation: 0,
-
-        leading: IconButton(
-          icon: const Icon(Icons.menu),
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Menu'),
-              ),
-            );
-          },
-        ),
-
-        title: Row(
-          children: [
-            const Text(
-              'S',
-              style: TextStyle(
-                color: green,
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'SmartSpent',
-              style: TextStyle(
-                color: darkGreen,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            const Spacer(),
-            const Text(
-              'My Profile',
-              style: TextStyle(
-                color: Color(0xFF17231D),
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
-            ),
-          ],
-        ),
-
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none),
-            onPressed: () {
-              showMessage(context, 'Notifications coming soon');
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-
+      backgroundColor: smartBackground,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Profile Header
+              // Removed duplicate APP HEADER.
+              // MainLayout already displays the app header.
+
+              const SizedBox(height: 10),
+
+              // PROFILE HEADER
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 25,
+                  horizontal: 15,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [
-                      Color(0xFF08794F),
+                      Color(0xFF087A3D),
                       Color(0xFF065F46),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: green.withOpacity(0.15),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
                 ),
                 child: Column(
                   children: [
                     Stack(
-                      alignment: Alignment.bottomRight,
                       children: [
                         CircleAvatar(
-                          radius: 55,
+                          radius: 58,
                           backgroundColor: Colors.white,
                           backgroundImage: user?.photoURL != null
                               ? NetworkImage(user!.photoURL!)
@@ -249,49 +111,44 @@ class ProfileTab extends StatelessWidget {
                               ? const Icon(
                                   Icons.person,
                                   size: 65,
-                                  color: green,
+                                  color: smartGreen,
                                 )
                               : null,
                         ),
-
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: green,
-                              width: 2,
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            color: green,
-                            size: 18,
+                            child: const Icon(
+                              Icons.camera_alt,
+                              color: smartGreen,
+                              size: 20,
+                            ),
                           ),
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 18),
-
+                    const SizedBox(height: 17),
                     Text(
-                      displayName,
+                      user?.displayName ?? 'SmartSpent User',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 21,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
                     Text(
-                      email,
+                      user?.email ?? '',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: Colors.white,
                         fontSize: 14,
                       ),
                     ),
@@ -301,145 +158,140 @@ class ProfileTab extends StatelessWidget {
 
               const SizedBox(height: 28),
 
+              // ACCOUNT
               const Text(
                 'Account',
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 21,
                   fontWeight: FontWeight.bold,
-                  color: darkGreen,
+                  color: smartDarkGreen,
                 ),
               ),
 
               const SizedBox(height: 14),
 
-              menuSection(
-                context: context,
-                children: [
-                  menuItem(
-                    context: context,
-                    icon: Icons.person_outline,
-                    title: 'Personal Information',
-                    subtitle: 'View your account details',
-                    onTap: () => openPersonalInfo(context),
-                  ),
-
-                  const Divider(
-                    height: 1,
-                    indent: 75,
-                    endIndent: 15,
-                    color: Color(0xFFE8F0EA),
-                  ),
-
-                  menuItem(
-                    context: context,
-                    icon: Icons.lock_outline,
-                    title: 'Change Password',
-                    subtitle: 'Reset your account password',
-                    onTap: () {
-                      showMessage(
-                        context,
-                        'Change Password page coming soon',
-                      );
-                    },
-                  ),
-                ],
+              profileMenuCard(
+                icon: Icons.person_outline,
+                title: 'Personal Information',
+                subtitle: 'View and update your account details',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const PersonalInfoPage(),
+                    ),
+                  );
+                },
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 25),
 
+              // PREFERENCES
               const Text(
                 'Preferences',
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 21,
                   fontWeight: FontWeight.bold,
-                  color: darkGreen,
+                  color: smartDarkGreen,
                 ),
               ),
 
               const SizedBox(height: 14),
 
-              menuSection(
-                context: context,
-                children: [
-                  menuItem(
-                    context: context,
-                    icon: Icons.notifications_outlined,
-                    title: 'Notifications',
-                    subtitle: 'Manage notification preferences',
-                    onTap: () {
-                      showMessage(
-                        context,
-                        'Notifications page coming soon',
-                      );
-                    },
-                  ),
-
-                  const Divider(
-                    height: 1,
-                    indent: 75,
-                    endIndent: 15,
-                    color: Color(0xFFE8F0EA),
-                  ),
-
-                  menuItem(
-                    context: context,
-                    icon: Icons.palette_outlined,
-                    title: 'Appearance',
-                    subtitle: 'Customize your app experience',
-                    onTap: () => openAppearance(context),
-                  ),
-
-                  const Divider(
-                    height: 1,
-                    indent: 75,
-                    endIndent: 15,
-                    color: Color(0xFFE8F0EA),
-                  ),
-
-                  menuItem(
-                    context: context,
-                    icon: Icons.shield_outlined,
-                    title: 'Privacy & Security',
-                    subtitle: 'Manage privacy and security',
-                    onTap: () {
-                      showMessage(
-                        context,
-                        'Privacy & Security page coming soon',
-                      );
-                    },
-                  ),
-                ],
+              profileMenuCard(
+                icon: Icons.palette_outlined,
+                title: 'Appearance',
+                subtitle: 'Customize your app experience',
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Appearance page coming soon'),
+                    ),
+                  );
+                },
               ),
 
-              const SizedBox(height: 28),
+              profileMenuCard(
+                icon: Icons.security_outlined,
+                title: 'Privacy & Security',
+                subtitle: 'Manage privacy and security',
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Privacy page coming soon'),
+                    ),
+                  );
+                },
+              ),
 
-              // Logout
-              Center(
-                child: TextButton.icon(
-                  onPressed: () => logout(context),
-                  icon: const Icon(
-                    Icons.logout,
-                    color: Colors.red,
-                  ),
+              const SizedBox(height: 25),
+
+              // LOGOUT
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Logout'),
+                        content: const Text(
+                          'Are you sure you want to logout?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(context, false);
+                            },
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(context, true);
+                            },
+                            child: const Text(
+                              'Logout',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (confirm == true) {
+                      await FirebaseAuth.instance.signOut();
+                    }
+                  },
+                  icon: const Icon(Icons.logout),
                   label: const Text(
                     'Logout',
                     style: TextStyle(
-                      color: Colors.red,
-                      fontSize: 16,
+                      fontSize: 17,
                       fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.red,
+                    elevation: 2,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 18,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30),
                     ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 25),
 
               const Center(
                 child: Text(
                   'SmartSpent • Manage your money smartly',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF94A39A),
+                    color: Colors.grey,
                   ),
                 ),
               ),
@@ -449,4 +301,69 @@ class ProfileTab extends StatelessWidget {
       ),
     );
   }
+}
+
+// PROFILE MENU CARD
+Widget profileMenuCard({
+  required IconData icon,
+  required String title,
+  required String subtitle,
+  required VoidCallback onTap,
+}) {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.04),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 18,
+        vertical: 13,
+      ),
+      leading: Container(
+        width: 55,
+        height: 55,
+        decoration: BoxDecoration(
+          color: smartLightGreen,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Icon(
+          icon,
+          color: smartGreen,
+          size: 28,
+        ),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 16,
+          color: Colors.black87,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Colors.grey,
+          ),
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right,
+        color: Colors.black54,
+      ),
+    ),
+  );
 }
