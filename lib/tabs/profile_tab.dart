@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:smart_spent_new/pages/profile/personal_info_page.dart';
 import 'package:smart_spent_new/pages/profile/appearance_page.dart';
+import 'package:smart_spent_new/pages/profile/change_password_page.dart';
 
 // SmartSpent Colors
 const Color smartGreen = Color(0xFF087A3D);
@@ -238,7 +239,7 @@ class _ProfileTabState extends State<ProfileTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // MAIN LAYOUT HEADER IS ALREADY DISPLAYED
+              // MAIN LAYOUT HEADER
               const SizedBox(height: 10),
 
               // PROFILE HEADER CARD
@@ -378,6 +379,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
               const SizedBox(height: 14),
 
+              // APPEARANCE PAGE
               profileMenuCard(
                 icon: Icons.palette_outlined,
                 title: 'Appearance',
@@ -397,14 +399,16 @@ class _ProfileTabState extends State<ProfileTab> {
                 trailingColor: secondaryText,
               ),
 
+              // CHANGE PASSWORD PAGE
               profileMenuCard(
                 icon: Icons.security_outlined,
-                title: 'Privacy & Security',
-                subtitle: 'Manage privacy and security',
+                title: 'Change Password',
+                subtitle: 'Update your account password',
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Privacy page coming soon'),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ChangePasswordPage(),
                     ),
                   );
                 },
