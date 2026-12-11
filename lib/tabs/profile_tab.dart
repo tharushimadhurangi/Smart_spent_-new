@@ -4,7 +4,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
-
+import '../screens/legal/legal_privacy_screen.dart';
 import 'package:smart_spent_new/pages/profile/personal_info_page.dart';
 import 'package:smart_spent_new/pages/profile/appearance_page.dart';
 import 'package:smart_spent_new/pages/profile/change_password_page.dart';
@@ -213,20 +213,15 @@ class _ProfileTabState extends State<ProfileTab> {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final pageBackground =
-        isDark ? const Color(0xFF10251A) : smartBackground;
+    final pageBackground = isDark ? const Color(0xFF10251A) : smartBackground;
 
-    final cardBackground =
-        isDark ? const Color(0xFF193526) : Colors.white;
+    final cardBackground = isDark ? const Color(0xFF193526) : Colors.white;
 
-    final headingColor =
-        isDark ? const Color(0xFF81C995) : smartDarkGreen;
+    final headingColor = isDark ? const Color(0xFF81C995) : smartDarkGreen;
 
-    final primaryText =
-        isDark ? const Color(0xFFF2F8F3) : Colors.black87;
+    final primaryText = isDark ? const Color(0xFFF2F8F3) : Colors.black87;
 
-    final secondaryText =
-        isDark ? const Color(0xFFB5C8B9) : Colors.grey;
+    final secondaryText = isDark ? const Color(0xFFB5C8B9) : Colors.grey;
 
     final iconTileBackground =
         isDark ? const Color(0xFF244A33) : smartLightGreen;
@@ -312,9 +307,7 @@ class _ProfileTabState extends State<ProfileTab> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 17),
-
                     Text(
                       currentUser?.displayName ?? 'SmartSpent User',
                       textAlign: TextAlign.center,
@@ -324,9 +317,7 @@ class _ProfileTabState extends State<ProfileTab> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
                     Text(
                       currentUser?.email ?? '',
                       textAlign: TextAlign.center,
@@ -420,7 +411,26 @@ class _ProfileTabState extends State<ProfileTab> {
               ),
 
               const SizedBox(height: 25),
-
+              ListTile(
+                leading: const Icon(
+                  Icons.verified_user_outlined,
+                  color: Color(0xFF65AD42),
+                ),
+                title: const Text('Legal & Privacy'),
+                subtitle: const Text(
+                  'Privacy, terms and data protection',
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                ),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const LegalPrivacyScreen(),
+                    ),
+                  );
+                },
+              ),
               // LOGOUT
               SizedBox(
                 width: double.infinity,

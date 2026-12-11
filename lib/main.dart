@@ -31,17 +31,12 @@ class SmartSpentApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // Income and Expenses Provider
         ChangeNotifierProvider(
           create: (_) => TransactionProvider(),
         ),
-
-        // Bills Provider
         ChangeNotifierProvider(
           create: (_) => BillProvider(),
         ),
-
-        // Savings Goals Provider
         ChangeNotifierProvider(
           create: (_) => GoalProvider(),
         ),
@@ -52,16 +47,10 @@ class SmartSpentApp extends StatelessWidget {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: 'SmartSpent',
-
-            // Light and Dark Themes
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: currentMode,
-
-            // Initial Screen
             home: const SplashScreen(),
-
-            // Application Routes
             routes: {
               '/reports': (context) => const ReportsScreen(),
             },

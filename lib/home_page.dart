@@ -14,9 +14,6 @@ import 'tabs/goals_tab.dart';
 import 'tabs/reports_tab.dart';
 import 'tabs/transactions_tab.dart';
 
-// Screens
-import 'screens/reports_screen.dart';
-
 // Theme
 import 'theme/app_theme.dart';
 
@@ -107,7 +104,7 @@ class _HomePageState extends State<HomePage> {
         },
       ),
 
-      // 4 - Reports
+      // 4 - Analytics and Reports
       const ReportsTab(),
 
       // 5 - Warranties
@@ -196,7 +193,7 @@ class _HomePageState extends State<HomePage> {
 
         'category': bill.category,
 
-        // Currency amount as double
+        // Currency amount
         'amount': bill.amount.toDouble(),
 
         'dueDate': bill.dueDate,
@@ -284,6 +281,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ==========================================
+  // OPEN FINANCIAL REPORT SCREEN
+  // ==========================================
+
+  void _openReportsScreen() {
+    if (!mounted) {
+      return;
+    }
+
+    Navigator.of(context).pushNamed('/reports');
+  }
+
+  // ==========================================
   // LOGOUT
   // ==========================================
 
@@ -364,23 +373,21 @@ class _HomePageState extends State<HomePage> {
 
         appBar: SmartSpendAppBar(
           title: currentTitle,
+
           onOpenMenu: _openMenuDrawer,
+
           onOpenProfile: () {
             _selectTab(
               SmartSpendDrawer.indexProfile,
             );
           },
+
+          // Report export button
           extraActions: selectedIndex == SmartSpendDrawer.indexReports
               ? [
                   IconButton(
                     tooltip: 'Export Monthly Report (PDF / CSV)',
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ReportsScreen(),
-                        ),
-                      );
-                    },
+                    onPressed: _openReportsScreen,
                     icon: const Icon(
                       Icons.picture_as_pdf_outlined,
                       color: AppColors.primary,

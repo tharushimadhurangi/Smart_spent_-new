@@ -1290,8 +1290,9 @@ class TransactionProvider extends ChangeNotifier {
     if (_useFirebase) {
       final version = _loadVersion;
       await _runFirebaseOperation(() => _categoryService.addCategory(category));
-      if (_disposed || version != _loadVersion || userId != _currentUserId)
+      if (_disposed || version != _loadVersion || userId != _currentUserId) {
         return null;
+      }
       return category;
     }
 
