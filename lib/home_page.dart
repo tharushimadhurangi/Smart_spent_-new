@@ -13,7 +13,7 @@ import 'tabs/dashboard_tab.dart';
 import 'tabs/goals_tab.dart';
 import 'tabs/reports_tab.dart';
 import 'tabs/transactions_tab.dart';
-
+import 'tabs/warranties_tab.dart';
 // Theme
 import 'theme/app_theme.dart';
 
@@ -108,11 +108,7 @@ class _HomePageState extends State<HomePage> {
       const ReportsTab(),
 
       // 5 - Warranties
-      const PlaceholderTab(
-        title: 'Warranties',
-        icon: Icons.verified_outlined,
-        showAppBar: false,
-      ),
+      const WarrantiesTab(),
 
       // 6 - Profile
       const ProfileTab(),

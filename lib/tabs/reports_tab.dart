@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 
 import '../providers/transaction_provider.dart';
 import '../models/transaction_model.dart';
+import '../widget/reports/category_chart.dart';
+import '../widget/reports/cash_flow_chart.dart';
 
 class ReportsTab extends StatefulWidget {
   const ReportsTab({super.key});
@@ -97,18 +99,21 @@ class _ReportsTabState extends State<ReportsTab> {
                   const SizedBox(height: 20),
                   _periodSelector(),
                   const SizedBox(height: 20),
+                  const SizedBox(height: 18),
+                  _incomeSavingsChart(items),
+                  const SizedBox(height: 18),
                   _balanceCard(
                     income,
                     expenses,
                     savings,
                   ),
                   const SizedBox(height: 18),
-                  _spendingChart(items, expenses),
-                  const SizedBox(height: 18),
                   _comparisonCard(
                     income,
                     expenses,
                   ),
+                  const SizedBox(height: 18),
+                  _categoryChart(items),
                   const SizedBox(height: 18),
                   _monthlyChart(
                     items,
@@ -128,7 +133,6 @@ class _ReportsTabState extends State<ReportsTab> {
                     'savings',
                   ),
                   const SizedBox(height: 18),
-                  _categoryChart(items),
                   const SizedBox(height: 30),
                 ],
               ),
@@ -412,180 +416,50 @@ class _ReportsTabState extends State<ReportsTab> {
   }
 
   // =====================================
-  // DYNAMIC SPENDING CHART
+  // INCOME AND SAVINGS LINE CHART
   // =====================================
 
-  Widget _spendingChart(
-    List<TransactionItem> items,
-    double expenses,
-  ) {
+  Widget _incomeSavingsChart(List<TransactionItem> items) {
+    if (items.isEmpty) {
+      return _card(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [_heading('Income & Savings'), _emptyChart()],
+      ));
+    }
     final now = DateTime.now();
-
-    final List<double> values;
     final List<String> labels;
-
+    final int Function(DateTime) bucket;
     if (selectedPeriod == TimePeriodFilter.today) {
-      values = List<double>.filled(6, 0.0);
-
-      labels = [
-        '12 AM',
-        '4 AM',
-        '8 AM',
-        '12 PM',
-        '4 PM',
-        '8 PM',
-      ];
-
-      for (final item in items) {
-        if (item.isExpense) {
-          values[item.date.hour ~/ 4] += item.amount;
-        }
-      }
+      labels = ['12 AM', '4 AM', '8 AM', '12 PM', '4 PM', '8 PM'];
+      bucket = (date) => date.hour ~/ 4;
     } else if (selectedPeriod == TimePeriodFilter.thisWeek) {
-      values = List<double>.filled(7, 0.0);
-
-      labels = [
-        'Mon',
-        'Tue',
-        'Wed',
-        'Thu',
-        'Fri',
-        'Sat',
-        'Sun',
-      ];
-
-      for (final item in items) {
-        if (item.isExpense) {
-          values[item.date.weekday - 1] += item.amount;
-        }
-      }
+      labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      bucket = (date) => date.weekday - 1;
     } else if (selectedPeriod == TimePeriodFilter.thisMonth) {
-      final days = DateUtils.getDaysInMonth(
-        now.year,
-        now.month,
-      );
-
-      final count = (days / 7).ceil();
-
-      values = List<double>.filled(count, 0.0);
-
-      labels = List.generate(
-        count,
-        (index) => 'W${index + 1}',
-      );
-
-      for (final item in items) {
-        if (item.isExpense) {
-          final index = (item.date.day - 1) ~/ 7;
-
-          if (index < values.length) {
-            values[index] += item.amount;
-          }
-        }
-      }
+      labels = List.generate(DateUtils.getDaysInMonth(now.year, now.month),
+          (index) => '${index + 1}');
+      bucket = (date) => date.day - 1;
     } else {
       final months = _months(items);
-
-      values = List<double>.filled(
-        months.length,
-        0.0,
-      );
-
-      labels = months.map((month) {
-        return DateFormat('MMM yy').format(month);
-      }).toList();
-
-      for (final item in items) {
-        if (item.isExpense) {
-          final month = DateTime(
-            item.date.year,
-            item.date.month,
-          );
-
-          final index = months.indexOf(month);
-
-          if (index >= 0) {
-            values[index] += item.amount;
-          }
-        }
-      }
+      labels =
+          months.map((month) => DateFormat('MMM yy').format(month)).toList();
+      bucket = (date) => months.indexOf(DateTime(date.year, date.month));
     }
-
-    final hasData = values.any((value) => value != 0);
-
-    return _card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: _heading('Spending insights'),
-              ),
-              const Icon(
-                Icons.insights_rounded,
-                color: green,
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          Text(
-            'Total expenses',
-            style: TextStyle(
-              color: mutedColor,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            'Rs. ${money.format(expenses)}',
-            style: TextStyle(
-              color: textColor,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
-            ),
-          ),
-          const SizedBox(height: 25),
-          if (!hasData)
-            _emptyChart()
-          else
-            _modernBarChart(
-              values,
-              labels,
-              interactive: true,
-            ),
-          if (hasData && selectedBar >= 0 && selectedBar < values.length) ...[
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: green.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  Text(
-                    labels[selectedBar],
-                    style: TextStyle(
-                      color: textColor,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    'Rs. ${money.format(values[selectedBar])}',
-                    style: const TextStyle(
-                      color: green,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
+    final income = List<double>.filled(labels.length, 0.0);
+    final expenses = List<double>.filled(labels.length, 0.0);
+    for (final item in items) {
+      final index = bucket(item.date);
+      if (index < 0 || index >= labels.length || !item.amount.isFinite) {
+        continue;
+      }
+      if (item.isIncome) income[index] += item.amount;
+      if (item.isExpense) expenses[index] += item.amount;
+    }
+    return CashFlowChart(
+      labels: labels,
+      incomeValues: income,
+      savingsValues:
+          List.generate(labels.length, (i) => income[i] - expenses[i]),
     );
   }
 
@@ -960,155 +834,18 @@ class _ReportsTabState extends State<ReportsTab> {
   // AUTOMATIC CATEGORY DONUT CHART
   // =====================================
 
-  Widget _categoryChart(
-    List<TransactionItem> items,
-  ) {
-    final categories = <String, double>{};
-
+  Widget _categoryChart(List<TransactionItem> items) {
+    final totals = <String, double>{};
     for (final item in items) {
-      if (item.isExpense && item.amount > 0) {
-        categories[item.categoryId] =
-            (categories[item.categoryId] ?? 0.0) + item.amount;
+      if (!item.isExpense || !item.amount.isFinite || item.amount <= 0) {
+        continue;
       }
+      final name = item.category.name.trim();
+      final category = name.isEmpty ? 'Other' : name;
+      totals.update(category, (value) => value + item.amount,
+          ifAbsent: () => item.amount);
     }
-
-    final entries = categories.entries.toList()
-      ..sort(
-        (a, b) => b.value.compareTo(a.value),
-      );
-
-    final total = entries.fold<double>(
-      0.0,
-      (sum, item) => sum + item.value,
-    );
-
-    const colors = [
-      Color(0xFF24492F),
-      Color(0xFF65AD42),
-      Color(0xFF91C66D),
-      Color(0xFFB4D99D),
-      Color(0xFFD6EBCB),
-      Color(0xFFE5B96B),
-    ];
-
-    return _card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _heading('Category-wise Expenses'),
-          const SizedBox(height: 24),
-          if (total <= 0)
-            _emptyChart()
-          else ...[
-            SizedBox(
-              height: 220,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  PieChart(
-                    PieChartData(
-                      centerSpaceRadius: 65,
-                      sectionsSpace: 4,
-                      startDegreeOffset: -90,
-                      sections: List.generate(
-                        entries.length,
-                        (index) {
-                          return PieChartSectionData(
-                            value: entries[index].value,
-                            color: colors[index % colors.length],
-                            radius: 28,
-                            showTitle: false,
-                          );
-                        },
-                      ),
-                    ),
-                    duration: const Duration(
-                      milliseconds: 450,
-                    ),
-                    curve: Curves.easeOutCubic,
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Total spent',
-                        style: TextStyle(
-                          color: mutedColor,
-                          fontSize: 11,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Rs. ${NumberFormat.compact().format(total)}',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            ...List.generate(entries.length, (index) {
-              final item = entries[index];
-
-              final percentage = item.value / total * 100;
-
-              return Padding(
-                padding: const EdgeInsets.only(
-                  bottom: 16,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: colors[index % colors.length],
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        item.key,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'Rs. ${money.format(item.value)}',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      width: 42,
-                      child: Text(
-                        '${percentage.toStringAsFixed(0)}%',
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          color: mutedColor,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ],
-        ],
-      ),
-    );
+    return CategoryChart(categoryTotals: totals);
   }
 
   // =====================================
@@ -1143,3 +880,4 @@ class _ReportsTabState extends State<ReportsTab> {
     );
   }
 }
+

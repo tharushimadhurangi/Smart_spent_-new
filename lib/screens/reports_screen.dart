@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../home_page.dart';
 import '../models/report_model.dart';
 import '../services/report_service.dart';
 import '../services/report_export_service.dart';
@@ -22,7 +23,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   final ReportExportService _exportService = ReportExportService();
 
-  final NumberFormat money = NumberFormat('#,##0.00');
+  final NumberFormat money = NumberFormat('#,##0.00', 'en_US');
 
   static const primary = Color(0xFFB9F568);
   static const darkBackground = Color(0xFF111713);
@@ -53,9 +54,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
     reportStream = _reportService.watchReport(selectedMonth);
   }
 
+  void goToDashboard() {
+    if (!mounted || isExporting) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomePage()),
+      (route) => false,
+    );
+  }
+
   // Change selected month
 
   void changeMonth(int direction) {
+    if (isExporting) return;
     final nextMonth = DateTime(
       selectedMonth.year,
       selectedMonth.month + direction,
@@ -91,6 +101,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: isDark ? darkBackground : const Color(0xFFF5F7F2),
+      appBar: AppBar(
+        title: const Text('Financial Reports'),
+        leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: isExporting ? null : goToDashboard),
+        actions: [
+          IconButton(
+              icon: const Icon(Icons.home_outlined),
+              tooltip: 'Dashboard',
+              onPressed: isExporting ? null : goToDashboard)
+        ],
+      ),
       body: SafeArea(
         child: StreamBuilder<ReportData>(
           stream: reportStream,
@@ -131,9 +153,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     const SizedBox(height: 16),
                     buildSummaryCards(report),
                     const SizedBox(height: 20),
-                    CashFlowChart(report: report),
+                    CategoryChart(categoryTotals: buildCategoryTotals(report)),
                     const SizedBox(height: 20),
-                    CategoryChart(report: report),
+                    buildIncomeSavingsChart(report),
                     const SizedBox(height: 20),
                     FinancialHealthCard(report: report),
                     const SizedBox(height: 20),
@@ -144,6 +166,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     buildRecentTransactions(report),
                     const SizedBox(height: 20),
                     buildExportSection(report),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: isExporting ? null : goToDashboard,
+                      icon: const Icon(Icons.home_outlined),
+                      label: const Text('Back to Dashboard'),
+                      style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF24492F),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.all(18)),
+                    ),
                     const SizedBox(height: 30),
                   ],
                 ],
@@ -303,7 +335,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              'Rs. ${money.format(report.balance)}',
+              'LKR ${money.format(report.balance)}',
               style: const TextStyle(
                 color: darkBackground,
                 fontSize: 36,
@@ -518,7 +550,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              'Rs. ${money.format(amount)}',
+              'LKR ${money.format(amount)}',
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -589,7 +621,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ),
                   ),
                   trailing: Text(
-                    'Rs. ${money.format(bill.amount)}',
+                    'LKR ${money.format(bill.amount)}',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -648,13 +680,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ),
                   ),
                   subtitle: Text(
-                    '${item.category} • ${DateFormat('dd MMM').format(item.date)}',
+                    '${item.category} Ã¢â‚¬Â¢ ${DateFormat('dd MMM').format(item.date)}',
                     style: const TextStyle(
                       fontSize: 12,
                     ),
                   ),
                   trailing: Text(
-                    '${item.isIncome ? '+' : '-'} Rs. ${money.format(item.amount)}',
+                    '${item.isIncome ? '+' : '-'} LKR ${money.format(item.amount)}',
                     style: TextStyle(
                       color: color,
                       fontSize: 12,
@@ -674,26 +706,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
       title: 'Download reports',
       subtitle: 'Export your monthly financial records',
       child: isExporting
-          ? LinearProgressIndicator(
-              color: greenColor,
-            )
-          : Row(
+          ? LinearProgressIndicator(color: greenColor)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: exportButton(
-                    'Export CSV',
-                    Icons.table_chart_outlined,
-                    () => exportReport(report, 'csv'),
+                FilledButton.icon(
+                  onPressed: () => exportReport(report, 'pdf'),
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('Generate PDF'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF477A3C),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.all(18),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: exportButton(
-                    'Export PDF',
-                    Icons.picture_as_pdf_outlined,
-                    () => exportReport(report, 'pdf'),
-                  ),
-                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                      child: exportButton('Print', Icons.print_outlined,
+                          () => exportReport(report, 'preview'))),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: exportButton('Share', Icons.share_outlined,
+                          () => exportReport(report, 'share'))),
+                ]),
+                const SizedBox(height: 12),
+                exportButton('Export CSV', Icons.table_chart_outlined,
+                    () => exportReport(report, 'csv')),
               ],
             ),
     );
@@ -750,8 +789,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         await _exportService.exportCsv(report);
       } else if (format == 'preview') {
         await _exportService.previewPdf(report);
-      } else {
+      } else if (format == 'share') {
+        await _exportService.shareReport(report);
+      } else if (format == 'pdf') {
         await _exportService.exportPdf(report);
+      } else {
+        throw ArgumentError('Unsupported export format: $format');
       }
     } catch (error) {
       if (!mounted) return;
@@ -828,11 +871,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                   title: const Text('Export PDF'),
                   subtitle: const Text(
-                    'Share financial report',
+                    'Download complete financial report',
                   ),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     exportReport(report, 'pdf');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.share_outlined, color: greenColor),
+                  title: const Text('Share PDF'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    exportReport(report, 'share');
                   },
                 ),
                 ListTile(
@@ -946,6 +997,87 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Map<String, double> buildCategoryTotals(ReportData report) {
+    final Map<String, double> totals = {};
+
+    for (final item in report.transactions) {
+      if (item.isIncome) continue;
+
+      if (!item.amount.isFinite || item.amount <= 0) {
+        continue;
+      }
+
+      final category =
+          item.category.trim().isEmpty ? 'Other' : item.category.trim();
+
+      totals.update(
+        category,
+        (value) => value + item.amount,
+        ifAbsent: () => item.amount,
+      );
+    }
+
+    return totals;
+  }
+
+  Widget buildIncomeSavingsChart(ReportData report) {
+    final month = report.month;
+    final now = DateTime.now();
+
+    final daysInMonth = DateTime(
+      month.year,
+      month.month + 1,
+      0,
+    ).day;
+
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
+
+    final days = isCurrentMonth ? now.day : daysInMonth;
+
+    final dailyIncome = List<double>.filled(days, 0.0);
+    final dailyExpenses = List<double>.filled(days, 0.0);
+
+    for (final item in report.transactions) {
+      final date = item.date;
+
+      if (date.year != month.year || date.month != month.month) {
+        continue;
+      }
+
+      if (!item.amount.isFinite || item.amount <= 0) {
+        continue;
+      }
+
+      final index = date.day - 1;
+
+      if (index < 0 || index >= days) {
+        continue;
+      }
+
+      if (item.isIncome) {
+        dailyIncome[index] += item.amount;
+      } else {
+        dailyExpenses[index] += item.amount;
+      }
+    }
+
+    final labels = List<String>.generate(
+      days,
+      (index) => '${index + 1}',
+    );
+
+    final savingsValues = List<double>.generate(
+      days,
+      (index) => dailyIncome[index] - dailyExpenses[index],
+    );
+
+    return CashFlowChart(
+      labels: labels,
+      incomeValues: dailyIncome,
+      savingsValues: savingsValues,
     );
   }
 }
