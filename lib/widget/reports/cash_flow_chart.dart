@@ -18,532 +18,758 @@ class CashFlowChart extends StatefulWidget {
 
 class _CashFlowChartState extends State<CashFlowChart> {
   String selectedPeriod = 'Week';
-  int selectedIndex = -1;
 
-  static const green = Color(0xFF69B83B);
-  static const lightGreen = Color(0xFFCDE8BD);
+  static const incomeColor = Color(0xFF65AD42);
+  static const expenseColor = Color(0xFFE35D6A);
+  static const savingsColor = Color(0xFF4799D8);
+  static const darkGreen = Color(0xFF24492F);
 
-  final money = NumberFormat('#,##0.00');
+  final money = NumberFormat('#,##0.00', 'en_US');
 
   bool get isDark => Theme.of(context).brightness == Brightness.dark;
 
-  Color get cardColor => isDark ? const Color(0xFF202923) : Colors.white;
+  Color get cardColor => isDark ? const Color(0xFF202C24) : Colors.white;
 
   Color get textColor => isDark ? Colors.white : const Color(0xFF243329);
 
-  Color get mutedColor =>
-      isDark ? const Color(0xFFA5B4A7) : const Color(0xFF899487);
+  Color get mutedColor => isDark ? Colors.white60 : Colors.black54;
 
-  @override
-  void didUpdateWidget(covariant CashFlowChart oldWidget) {
-    super.didUpdateWidget(oldWidget);
+  int get daysInMonth => DateTime(
+        widget.report.month.year,
+        widget.report.month.month + 1,
+        0,
+      ).day;
 
-    if (oldWidget.report.month != widget.report.month) {
-      selectedIndex = -1;
+  int get bucketCount =>
+      selectedPeriod == 'Week' ? (daysInMonth / 7).ceil() : daysInMonth;
+
+  // Calculate income and expenses
+  List<double> calculateTotals(bool income) {
+    final values = List<double>.filled(bucketCount, 0);
+
+    for (final item in widget.report.transactions) {
+      if (item.date.year != widget.report.month.year ||
+          item.date.month != widget.report.month.month) {
+        continue;
+      }
+
+      if (income ? !item.isIncome : !item.isExpense) {
+        continue;
+      }
+
+      if (!item.amount.isFinite || item.amount <= 0) {
+        continue;
+      }
+
+      final index = selectedPeriod == 'Week'
+          ? (item.date.day - 1) ~/ 7
+          : item.date.day - 1;
+
+      values[index] += item.amount;
+    }
+
+    // Cumulative monthly totals
+    if (selectedPeriod == 'Month') {
+      for (int i = 1; i < values.length; i++) {
+        values[i] += values[i - 1];
+      }
+    }
+
+    return values;
+  }
+
+  List<FlSpot> createSpots(List<double> values) {
+    return List.generate(
+      values.length,
+      (index) => FlSpot(
+        index.toDouble(),
+        values[index],
+      ),
+    );
+  }
+
+  // Create modern line chart
+  LineChartBarData buildLine(
+    List<double> values,
+    Color color,
+  ) {
+    return LineChartBarData(
+      spots: createSpots(values),
+      color: color,
+      isCurved: true,
+      curveSmoothness: 0.25,
+      preventCurveOverShooting: true,
+      barWidth: 3,
+      isStrokeCapRound: true,
+      dotData: FlDotData(
+        show: selectedPeriod == 'Week',
+      ),
+      belowBarData: BarAreaData(
+        show: color == incomeColor,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            color.withValues(alpha: 0.20),
+            color.withValues(alpha: 0.01),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String compactAmount(double value) {
+    if (value.abs() >= 1000000) {
+      return '${(value / 1000000).toStringAsFixed(1)}M';
+    }
+
+    if (value.abs() >= 1000) {
+      return '${(value / 1000).toStringAsFixed(1)}K';
+    }
+
+    return value.toStringAsFixed(0);
+  }
+
+  String periodDescription() {
+    switch (selectedPeriod) {
+      case 'Day':
+        return 'Daily totals for the selected month';
+
+      case 'Week':
+        return 'Weekly totals for the selected month';
+
+      case 'Month':
+        return 'Cumulative totals for the selected month';
+
+      default:
+        return 'Track your financial cash flow';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final report = widget.report;
+    final income = calculateTotals(true);
+    final expenses = calculateTotals(false);
 
-    final daily = report.dailyTotals('expense');
+    final savings = List<double>.generate(
+      income.length,
+      (index) => income[index] - expenses[index],
+    );
 
-    final List<double> values;
-    final List<String> labels;
+    double highest = 0;
+    double lowestSavings = 0;
+    double highestSavings = 0;
 
-    if (selectedPeriod == 'Week') {
-      values = List<double>.filled(7, 0.0);
-
-      labels = [
-        'Mon',
-        'Tue',
-        'Wed',
-        'Thu',
-        'Fri',
-        'Sat',
-        'Sun',
-      ];
-
-      for (final item in report.transactions) {
-        if (item.isExpense &&
-            item.date.year == report.month.year &&
-            item.date.month == report.month.month) {
-          values[item.date.weekday - 1] += item.amount;
-        }
-      }
-    } else if (selectedPeriod == 'Month') {
-      final weekCount = (daily.length / 7).ceil();
-
-      values = List<double>.filled(weekCount, 0.0);
-
-      labels = List.generate(
-        weekCount,
-        (index) => 'W${index + 1}',
-      );
-
-      for (int i = 0; i < daily.length; i++) {
-        values[i ~/ 7] += daily[i];
-      }
-    } else {
-      values = daily;
-
-      labels = List.generate(
-        daily.length,
-        (index) => '${index + 1}',
-      );
-    }
-
-    double highest = 0.0;
-
-    for (final value in values) {
+    for (final value in [...income, ...expenses]) {
       if (value > highest) {
         highest = value;
       }
     }
 
-    final maxY = highest == 0 ? 1000.0 : highest * 1.20;
+    for (final value in savings) {
+      if (value < lowestSavings) {
+        lowestSavings = value;
+      }
 
-    final total = values.fold<double>(
-      0.0,
-      (total, value) => total + value,
-    );
+      if (value > highestSavings) {
+        highestSavings = value;
+      }
+    }
 
-    final hasSelection = selectedIndex >= 0 && selectedIndex < values.length;
+    final maxY = highest == 0 ? 1000.0 : highest * 1.25;
+
+    final totalIncome = selectedPeriod == 'Month'
+        ? income.last
+        : income.fold<double>(0, (a, b) => a + b);
+
+    final totalExpenses = selectedPeriod == 'Month'
+        ? expenses.last
+        : expenses.fold<double>(0, (a, b) => a + b);
+
+    final balance = totalIncome - totalExpenses;
+
+    final savingsMinY = lowestSavings < 0 ? lowestSavings * 1.20 : 0.0;
+
+    final savingsMaxY = highestSavings > 0
+        ? highestSavings * 1.20
+        : lowestSavings < 0
+            ? 0.0
+            : 1000.0;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: green.withValues(alpha: 0.10),
+          color: incomeColor.withValues(alpha: 0.12),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(
-              alpha: 0.025,
-            ),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
-
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Spending insights',
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.insights_rounded,
-                color: green,
-                size: 25,
-              ),
-            ],
+          buildHeader(
+            'Income vs Expenses',
+            periodDescription(),
+            Icons.show_chart_rounded,
+            incomeColor,
           ),
-
-          const SizedBox(height: 20),
-
-          // Period selection
-
-          buildPeriodSelector(),
 
           const SizedBox(height: 24),
 
-          Text(
-            'Total expenses',
-            style: TextStyle(
-              color: mutedColor,
-              fontSize: 13,
-            ),
-          ),
-
-          const SizedBox(height: 6),
-
-          Text(
-            'Rs. ${money.format(total)}',
-            style: TextStyle(
-              color: textColor,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1,
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
+          // Period filters
           Row(
             children: [
-              const Icon(
-                Icons.bar_chart_rounded,
-                color: green,
-                size: 17,
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  selectedPeriod == 'Week'
-                      ? 'Spending by weekday'
-                      : selectedPeriod == 'Month'
-                          ? 'Weekly spending overview'
-                          : 'Daily spending overview',
-                  style: const TextStyle(
-                    color: green,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
+              buildFilter('Day'),
+              const SizedBox(width: 8),
+              buildFilter('Week'),
+              const SizedBox(width: 8),
+              buildFilter('Month'),
             ],
           ),
-
-          const SizedBox(height: 30),
-
-          // Modern Bar Chart
-
-          SizedBox(
-            height: 210,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final barWidth = (constraints.maxWidth / values.length * 0.65)
-                    .clamp(3.0, 34.0)
-                    .toDouble();
-
-                return BarChart(
-                  BarChartData(
-                    minY: 0,
-                    maxY: maxY,
-
-                    alignment: BarChartAlignment.spaceAround,
-
-                    borderData: FlBorderData(
-                      show: false,
-                    ),
-
-                    gridData: FlGridData(
-                      show: false,
-                    ),
-
-                    // Axis titles
-
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: false,
-                        ),
-                      ),
-                      leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: false,
-                        ),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: false,
-                        ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 32,
-                          interval: 1,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-
-                            if (index < 0 || index >= labels.length) {
-                              return const SizedBox();
-                            }
-
-                            if (selectedPeriod == 'Day' &&
-                                index % 5 != 0 &&
-                                index != labels.length - 1) {
-                              return const SizedBox();
-                            }
-
-                            return Padding(
-                              padding: const EdgeInsets.only(
-                                top: 12,
-                              ),
-                              child: Text(
-                                labels[index],
-                                style: TextStyle(
-                                  color: mutedColor,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-
-                    // Interactive tooltips
-
-                    barTouchData: BarTouchData(
-                      enabled: true,
-                      touchCallback: (event, response) {
-                        if (event is FlTapUpEvent) {
-                          setState(() {
-                            selectedIndex =
-                                response?.spot?.touchedBarGroupIndex ?? -1;
-                          });
-                        }
-                      },
-                      touchTooltipData: BarTouchTooltipData(
-                        getTooltipColor: (_) => const Color(0xFF263D29),
-                        fitInsideHorizontally: true,
-                        fitInsideVertically: true,
-                        getTooltipItem: (
-                          group,
-                          groupIndex,
-                          rod,
-                          rodIndex,
-                        ) {
-                          return BarTooltipItem(
-                            'Rs. ${money.format(rod.toY)}',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-
-                    // Rounded green bars
-
-                    barGroups: List.generate(
-                      values.length,
-                      (index) {
-                        final value = values[index];
-
-                        final isSelected = selectedIndex == index;
-
-                        final isHighest = value == highest && highest > 0;
-
-                        final color =
-                            isSelected || isHighest ? green : lightGreen;
-
-                        return BarChartGroupData(
-                          x: index,
-                          barRods: [
-                            BarChartRodData(
-                              toY: value,
-                              width: barWidth,
-                              borderRadius: BorderRadius.circular(10),
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [
-                                  color.withValues(
-                                    alpha: 0.55,
-                                  ),
-                                  color,
-                                ],
-                              ),
-                              backDrawRodData: BackgroundBarChartRodData(
-                                show: true,
-                                toY: maxY,
-                                color: green.withValues(
-                                  alpha: 0.045,
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  duration: const Duration(
-                    milliseconds: 450,
-                  ),
-                  curve: Curves.easeOutCubic,
-                );
-              },
-            ),
-          ),
-
-          if (hasSelection) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: green.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    labels[selectedIndex],
-                    style: TextStyle(color: textColor),
-                  ),
-                  Text(
-                    'Rs. ${money.format(values[selectedIndex])}',
-                    style: const TextStyle(
-                      color: green,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
 
           const SizedBox(height: 20),
 
-          Divider(
-            color: green.withValues(alpha: 0.12),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Income and expenses summary
-
+          // Income and expense summary
           Row(
             children: [
               Expanded(
-                child: buildSummary(
-                  title: 'Income',
-                  amount: report.totalIncome,
-                  icon: Icons.south_west_rounded,
+                child: buildAmountCard(
+                  'Total Income',
+                  totalIncome,
+                  incomeColor,
+                  Icons.arrow_downward_rounded,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: buildSummary(
-                  title: 'Expenses',
-                  amount: report.totalExpenses,
-                  icon: Icons.north_east_rounded,
+                child: buildAmountCard(
+                  'Total Expenses',
+                  totalExpenses,
+                  expenseColor,
+                  Icons.arrow_upward_rounded,
                 ),
               ),
             ],
           ),
+
+          const SizedBox(height: 24),
+
+          Wrap(
+            spacing: 20,
+            runSpacing: 8,
+            children: [
+              buildLegend('Income', incomeColor),
+              buildLegend('Expenses', expenseColor),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // Dual line chart
+          if (highest == 0)
+            buildEmpty()
+          else
+            buildChart(
+              lines: [
+                buildLine(income, incomeColor),
+                buildLine(expenses, expenseColor),
+              ],
+              minY: 0,
+              maxY: maxY,
+              height: 240,
+              labels: const [
+                'Income',
+                'Expenses',
+              ],
+            ),
+
+          const SizedBox(height: 24),
+
+          Divider(
+            color: mutedColor.withValues(alpha: 0.15),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Savings trend section
+          buildHeader(
+            'Savings Trend',
+            selectedPeriod == 'Month'
+                ? 'Cumulative income minus expenses'
+                : 'Income minus expenses per period',
+            Icons.trending_up_rounded,
+            savingsColor,
+          ),
+
+          const SizedBox(height: 20),
+
+          buildLegend(
+            'Net Savings',
+            savingsColor,
+          ),
+
+          const SizedBox(height: 20),
+
+          // Savings line chart
+          if (highest == 0)
+            buildEmpty()
+          else
+            buildChart(
+              lines: [
+                buildLine(
+                  savings,
+                  savingsColor,
+                ),
+              ],
+              minY: savingsMinY,
+              maxY: savingsMaxY,
+              height: 210,
+              labels: const ['Savings'],
+            ),
+
+          const SizedBox(height: 24),
+
+          // Net savings summary
+          buildBalanceCard(balance),
         ],
       ),
     );
   }
 
-  // ========================================
-  // PERIOD SELECTOR
-  // ========================================
-
-  Widget buildPeriodSelector() {
-    final periods = ['Day', 'Week', 'Month'];
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: green.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        children: periods.map((period) {
-          final isSelected = selectedPeriod == period;
-
-          return Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  selectedPeriod = period;
-                  selectedIndex = -1;
-                });
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                padding: const EdgeInsets.symmetric(
-                  vertical: 10,
+  // Section header
+  Widget buildHeader(
+    String title,
+    String subtitle,
+    IconData icon,
+    Color color,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(
+            icon,
+            color: color,
+            size: 26,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
                 ),
-                decoration: BoxDecoration(
-                  color: isSelected ? green : Colors.transparent,
-                  borderRadius: BorderRadius.circular(25),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: mutedColor,
+                  fontSize: 12,
                 ),
-                child: Center(
-                  child: Text(
-                    period,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Reusable line chart
+  Widget buildChart({
+    required List<LineChartBarData> lines,
+    required double minY,
+    required double maxY,
+    required double height,
+    required List<String> labels,
+  }) {
+    final interval = (maxY - minY) / 4;
+
+    return SizedBox(
+      height: height,
+      child: LineChart(
+        LineChartData(
+          minX: 0,
+          maxX: (bucketCount - 1).toDouble(),
+          minY: minY,
+          maxY: maxY,
+          clipData: const FlClipData.all(),
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            horizontalInterval: interval,
+            getDrawingHorizontalLine: (value) {
+              return FlLine(
+                color: mutedColor.withValues(
+                  alpha: 0.15,
+                ),
+                strokeWidth: 1,
+                dashArray: [5, 5],
+              );
+            },
+          ),
+          borderData: FlBorderData(
+            show: false,
+          ),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: false,
+              ),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: false,
+              ),
+            ),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 48,
+                interval: interval,
+                getTitlesWidget: (value, meta) {
+                  return Text(
+                    compactAmount(value),
                     style: TextStyle(
-                      color: isSelected ? Colors.white : mutedColor,
+                      color: mutedColor,
+                      fontSize: 10,
+                    ),
+                  );
+                },
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 32,
+                interval: selectedPeriod == 'Week' ? 1 : 5,
+                getTitlesWidget: (value, meta) {
+                  final index = value.toInt();
+
+                  if (index < 0 ||
+                      index >= bucketCount ||
+                      value != index.toDouble()) {
+                    return const SizedBox.shrink();
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.only(
+                      top: 10,
+                    ),
+                    child: Text(
+                      selectedPeriod == 'Week'
+                          ? 'W${index + 1}'
+                          : '${index + 1}',
+                      style: TextStyle(
+                        color: mutedColor,
+                        fontSize: 10,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          lineTouchData: LineTouchData(
+            enabled: true,
+            touchTooltipData: LineTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
+              getTooltipColor: (_) => darkGreen,
+              getTooltipItems: (spots) {
+                return spots.map((spot) {
+                  final index = spot.x.toInt();
+
+                  final period = selectedPeriod == 'Week'
+                      ? 'Week ${index + 1}'
+                      : 'Day ${index + 1}';
+
+                  return LineTooltipItem(
+                    '$period\n'
+                    '${labels[spot.barIndex]}\n'
+                    'Rs. ${money.format(spot.y)}',
+                    const TextStyle(
+                      color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
-                  ),
-                ),
-              ),
+                  );
+                }).toList();
+              },
             ),
-          );
-        }).toList(),
+          ),
+          lineBarsData: lines,
+        ),
+        duration: const Duration(
+          milliseconds: 300,
+        ),
+        curve: Curves.easeInOut,
       ),
     );
   }
 
-  // ========================================
-  // SUMMARY CARD
-  // ========================================
+  // Day, Week and Month filters
+  Widget buildFilter(String period) {
+    final selected = selectedPeriod == period;
 
-  Widget buildSummary({
-    required String title,
-    required double amount,
-    required IconData icon,
-  }) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          setState(() {
+            selectedPeriod = period;
+          });
+        },
+        child: AnimatedContainer(
+          duration: const Duration(
+            milliseconds: 200,
+          ),
+          padding: const EdgeInsets.symmetric(
+            vertical: 12,
+          ),
+          decoration: BoxDecoration(
+            color: selected ? incomeColor : incomeColor.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Center(
+            child: Text(
+              period,
+              style: TextStyle(
+                color: selected ? Colors.white : textColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Chart legend
+  Widget buildLegend(
+    String label,
+    Color color,
+  ) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(
+          label,
+          style: TextStyle(
+            color: textColor,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Income and expense cards
+  Widget buildAmountCard(
+    String label,
+    double amount,
+    Color color,
+    IconData icon,
+  ) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: green.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(18),
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: color.withValues(alpha: 0.12),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
-              color: green.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
+              color: color.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
-              color: green,
-              size: 18,
+              color: color,
+              size: 22,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
-            title,
+            label,
             style: TextStyle(
               color: mutedColor,
               fontSize: 12,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               'Rs. ${money.format(amount)}',
               style: TextStyle(
-                color: textColor,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+                color: color,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // Net savings card
+  Widget buildBalanceCard(double balance) {
+    final positive = balance >= 0;
+
+    final color = positive ? incomeColor : expenseColor;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: color.withValues(alpha: 0.15),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(
+              positive
+                  ? Icons.trending_up_rounded
+                  : Icons.trending_down_rounded,
+              color: color,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Net Savings',
+                  style: TextStyle(
+                    color: mutedColor,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Rs. ${money.format(balance)}',
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  balance == 0
+                      ? 'Income and expenses are equal'
+                      : positive
+                          ? 'Income exceeds expenses'
+                          : 'Expenses exceed income',
+                  style: TextStyle(
+                    color: mutedColor,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Empty state
+  Widget buildEmpty() {
+    return SizedBox(
+      height: 160,
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 65,
+              height: 65,
+              decoration: BoxDecoration(
+                color: incomeColor.withValues(
+                  alpha: 0.10,
+                ),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.show_chart_rounded,
+                size: 35,
+                color: incomeColor,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'No transactions available',
+              style: TextStyle(
+                color: textColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Add income or expense transactions',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: mutedColor,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

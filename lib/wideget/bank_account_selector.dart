@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 
 import '../models/bank_account_model.dart';
-import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_theme.dart';
 import 'add_bank_account_dialog.dart';
-import 'smart_spend_logo.dart';
 
-/// Shared bank account helpers and selector widget synced live with the
-/// structured Bank Accounts added in Menu > Bank Accounts.
 class BankAccountOptions {
   static String resolveInitial(
     String? existing, {
@@ -21,13 +18,18 @@ class BankAccountOptions {
         existing != 'Bank Transfer') {
       return existing;
     }
+
     if (available != null && available.isNotEmpty) {
       return available.first.displayLabel;
     }
+
     return '';
   }
 
-  static IconData iconFor(String label, {List<BankAccount>? available}) {
+  static IconData iconFor(
+    String label, {
+    List<BankAccount>? available,
+  }) {
     if (available != null) {
       for (final acc in available) {
         if (acc.displayLabel.toLowerCase() == label.trim().toLowerCase()) {
@@ -35,18 +37,19 @@ class BankAccountOptions {
         }
       }
     }
+
     if (label.toLowerCase().contains('cash')) {
       return Icons.account_balance_wallet_rounded;
     }
+
     if (label.toLowerCase().contains('card')) {
       return Icons.credit_card_rounded;
     }
+
     return Icons.account_balance_rounded;
   }
 }
 
-/// Interactive "Select Bank Account" selector displaying user-created bank
-/// accounts from Menu > Bank Accounts (with quick inline "+ Add" support).
 class BankAccountSelector extends StatelessWidget {
   final String selectedAccount;
   final Color accentColor;
@@ -61,8 +64,20 @@ class BankAccountSelector extends StatelessWidget {
     this.label = 'Select Bank Account',
   });
 
+  // Currency formatting with two decimal places
+  static final NumberFormat _currencyFormat = NumberFormat('#,##0.00', 'en_US');
+
+  static String formatCurrency(double amount) {
+    return 'Rs. ${_currencyFormat.format(amount)}';
+  }
+
   Future<void> _openAddSheet(BuildContext context) async {
     final created = await AddBankAccountSheet.show(context);
+
+    if (!context.mounted) {
+      return;
+    }
+
     if (created != null) {
       onSelected(created.displayLabel);
     }
@@ -71,15 +86,23 @@ class BankAccountSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = Theme.of(context).colorScheme.onSurface;
-    final mutedColor = SmartSpendThemeTokens.muted(context);
-    final surfaceColor = SmartSpendThemeTokens.cardSurface(context);
-    final borderColor = SmartSpendThemeTokens.border(context);
+
+    final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    final surfaceColor = Theme.of(context).cardColor;
+
+    final borderColor = Theme.of(context).dividerColor;
 
     final provider = context.watch<TransactionProvider>();
+
     final accounts = provider.bankAccounts;
+
     final hideBalance = !provider.isBalanceVisible;
+
     final hasLegacyValue = selectedAccount.trim().isNotEmpty &&
-        !accounts.any((a) => a.displayLabel == selectedAccount);
+        !accounts.any(
+          (a) => a.displayLabel == selectedAccount,
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,18 +131,28 @@ class BankAccountSelector extends StatelessWidget {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () => _openAddSheet(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
+              icon: const Icon(
+                Icons.add_rounded,
+                size: 18,
+              ),
               label: const Text(
                 'Add Bank Account',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primary,
                 backgroundColor: surfaceColor,
                 side: BorderSide(
-                  color: AppColors.primary.withValues(alpha: 0.35),
+                  color: AppColors.primary.withValues(
+                    alpha: 0.35,
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -133,12 +166,16 @@ class BankAccountSelector extends StatelessWidget {
             children: [
               ...accounts.map((account) {
                 final labelValue = account.displayLabel;
+
                 final isSelected = labelValue == selectedAccount;
-                final balanceText = hideBalance
-                    ? 'Rs ••••••'
-                    : TransactionItem.formatCurrency(
-                        provider.currentBalanceFor(account),
-                      );
+
+                // Balance stored as double
+                final double balance =
+                    provider.currentBalanceFor(account).toDouble();
+
+                // Always display two decimal places
+                final String balanceText =
+                    hideBalance ? 'Rs ••••••' : formatCurrency(balance);
 
                 return Material(
                   color: Colors.transparent,
@@ -146,14 +183,18 @@ class BankAccountSelector extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     onTap: () => onSelected(labelValue),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
+                      duration: const Duration(
+                        milliseconds: 160,
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 9,
                       ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? accentColor.withValues(alpha: 0.13)
+                            ? accentColor.withValues(
+                                alpha: 0.13,
+                              )
                             : surfaceColor,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
@@ -165,7 +206,9 @@ class BankAccountSelector extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            BankAccountTypes.iconFor(account.accountType),
+                            BankAccountTypes.iconFor(
+                              account.accountType,
+                            ),
                             size: 16,
                             color: isSelected ? accentColor : mutedColor,
                           ),
@@ -185,7 +228,8 @@ class BankAccountSelector extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                '${account.bankName} • ${account.accountType}',
+                                '${account.bankName} • '
+                                '${account.accountType}',
                                 style: TextStyle(
                                   color: mutedColor,
                                   fontSize: 10.5,
@@ -231,9 +275,14 @@ class BankAccountSelector extends StatelessWidget {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.13),
+                        color: accentColor.withValues(
+                          alpha: 0.13,
+                        ),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: accentColor, width: 1.6),
+                        border: Border.all(
+                          color: accentColor,
+                          width: 1.6,
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -268,10 +317,14 @@ class BankAccountSelector extends StatelessWidget {
                       vertical: 11,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
+                      color: AppColors.primary.withValues(
+                        alpha: 0.1,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.3),
+                        color: AppColors.primary.withValues(
+                          alpha: 0.3,
+                        ),
                       ),
                     ),
                     child: const Row(

@@ -5,9 +5,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 
+// Providers
 import 'providers/transaction_provider.dart';
 import 'providers/bill_provider.dart';
+import 'providers/goal_provider.dart';
 
+// Screens
 import 'pages/onboarding/splash_screen.dart';
 import 'screens/reports_screen.dart';
 
@@ -28,14 +31,14 @@ class SmartSpentApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // Income and Expenses Provider
         ChangeNotifierProvider(
           create: (_) => TransactionProvider(),
         ),
-
-        // Bills Provider
         ChangeNotifierProvider(
           create: (_) => BillProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => GoalProvider(),
         ),
       ],
       child: ValueListenableBuilder<ThemeMode>(
@@ -43,7 +46,7 @@ class SmartSpentApp extends StatelessWidget {
         builder: (context, currentMode, _) {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
-            title: 'SmartSpend',
+            title: 'SmartSpent',
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: currentMode,

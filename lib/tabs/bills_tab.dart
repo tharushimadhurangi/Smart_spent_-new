@@ -3,7 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/category_model.dart';
-import '../models/transaction_model.dart';
+import '../providers/bill_provider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../providers/transaction_provider.dart';
 
 class BillsTab extends StatefulWidget {
@@ -28,7 +29,27 @@ class _BillsTabState extends State<BillsTab> {
   static const red = Color(0xFFEF6464);
   static const orange = Color(0xFFD69B32);
 
-  final List<Map<String, dynamic>> bills = [];
+  BillProvider get _provider => context.read<BillProvider>();
+
+  List<Map<String, dynamic>> get bills => _provider.bills
+      .map((bill) => <String, dynamic>{
+            ...bill.toMap(),
+            'dueDate': bill.dueDate,
+            'paidDate': bill.paidDate,
+            'paid': bill.isPaid,
+            'paidAccount': bill.paymentMethod,
+          })
+      .toList();
+
+  void _message(String message, {bool error = false}) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      backgroundColor: error ? red : darkGreen,
+      content: Text(message),
+    ));
+  }
 
   final money = NumberFormat('#,##0.00');
 
@@ -67,13 +88,13 @@ class _BillsTabState extends State<BillsTab> {
   double get totalPaid =>
       bills.where((bill) => bill['paid'] == true).fold<double>(
             0,
-            (sum, bill) => sum + (bill['amount'] as num).toDouble(),
+            (total, bill) => total + (bill['amount'] as num).toDouble(),
           );
 
   double get totalUnpaid =>
       bills.where((bill) => bill['paid'] == false).fold<double>(
             0,
-            (sum, bill) => sum + (bill['amount'] as num).toDouble(),
+            (total, bill) => total + (bill['amount'] as num).toDouble(),
           );
 
   String getStatus(Map<String, dynamic> bill) {
@@ -112,6 +133,7 @@ class _BillsTabState extends State<BillsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<BillProvider>();
     return Scaffold(
       backgroundColor: backgroundColor,
       body: SafeArea(
@@ -122,6 +144,17 @@ class _BillsTabState extends State<BillsTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _header(),
+              if (provider.isLoading || provider.isSaving)
+                const LinearProgressIndicator(color: green),
+              if (provider.error != null)
+                Row(children: [
+                  Expanded(
+                      child: Text(provider.error!,
+                          style: const TextStyle(color: red))),
+                  TextButton(
+                      onPressed: provider.refreshBills,
+                      child: const Text('Retry')),
+                ]),
               const SizedBox(height: 24),
               _summaryCard(),
               const SizedBox(height: 20),
@@ -151,7 +184,9 @@ class _BillsTabState extends State<BillsTab> {
                 ],
               ),
               const SizedBox(height: 16),
-              if (filteredBills.isEmpty)
+              if (provider.isLoading)
+                const Center(child: CircularProgressIndicator(color: green))
+              else if (filteredBills.isEmpty)
                 _emptyState()
               else
                 ...filteredBills.map(_billCard),
@@ -195,7 +230,9 @@ class _BillsTabState extends State<BillsTab> {
         ),
         const SizedBox(width: 8),
         FilledButton.icon(
-          onPressed: () => _showBillForm(),
+          onPressed: _provider.isSaving || !_provider.isLoggedIn
+              ? null
+              : () => _showBillForm(),
           icon: const Icon(Icons.add),
           label: const Text('Add Bill'),
           style: FilledButton.styleFrom(
@@ -621,6 +658,9 @@ class _BillsTabState extends State<BillsTab> {
                   color: mutedColor,
                 ),
                 onSelected: (value) {
+                  if (value == 'unpay') {
+                    _markAsUnpaid(bill);
+                  }
                   if (value == 'edit') {
                     _showBillForm(existingBill: bill);
                   }
@@ -630,7 +670,11 @@ class _BillsTabState extends State<BillsTab> {
                   }
                 },
                 itemBuilder: (context) => [
+                  if (bill['paid'] == true)
+                    const PopupMenuItem(
+                        value: 'unpay', child: Text('Undo recorded payment')),
                   PopupMenuItem(
+                    enabled: bill['paid'] != true && !_provider.isSaving,
                     value: 'edit',
                     child: Row(
                       children: [
@@ -782,7 +826,7 @@ class _BillsTabState extends State<BillsTab> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: () => _markAsPaid(bill),
+                onPressed: _provider.isSaving ? null : () => _markAsPaid(bill),
                 icon: const Icon(
                   Icons.check_circle_outline,
                 ),
@@ -812,171 +856,153 @@ class _BillsTabState extends State<BillsTab> {
   Future<void> _markAsPaid(
     Map<String, dynamic> bill,
   ) async {
-    TransactionProvider? txProvider;
-    try {
-      txProvider = Provider.of<TransactionProvider>(context, listen: false);
-    } catch (_) {
-      txProvider = null;
+    final provider = _provider;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final txProvider = context.read<TransactionProvider>();
+    final accounts = txProvider.bankAccounts;
+    final methods =
+        <String>{'Cash', ...accounts.map((a) => a.displayLabel)}.toList();
+    final expenseCategories = txProvider.categoriesFor(TransactionType.expense);
+    if (expenseCategories.isEmpty) {
+      _message('No expense categories available.', error: true);
+      return;
     }
-
-    final accounts = txProvider?.bankAccounts ?? const [];
     String selectedAccount =
-        accounts.isNotEmpty ? accounts.first.displayLabel : '';
-
+        accounts.isEmpty ? 'Cash' : accounts.first.displayLabel;
+    String categoryId = expenseCategories.any((c) => c.id == 'bills')
+        ? 'bills'
+        : expenseCategories.first.id;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
+        builder: (context, update) => AlertDialog(
           backgroundColor: cardColor,
-          icon: const Icon(
-            Icons.check_circle_outline,
-            color: green,
-            size: 45,
-          ),
-          title: Text(
-            'Confirm Payment',
-            style: TextStyle(color: textColor),
-          ),
-          content: Column(
+          title: const Text('Confirm Payment'),
+          content: SingleChildScrollView(
+              child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Mark ${bill['name']} as paid?\n\n'
-                'Amount: Rs. ${money.format(bill['amount'])}',
-                style: TextStyle(color: textColor),
+              Text("${bill['name']} - Rs. ${money.format(bill['amount'])}"),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: selectedAccount,
+                isExpanded: true,
+                decoration: _inputDecoration(
+                    'Payment Method', Icons.account_balance_wallet),
+                items: methods
+                    .map((m) => DropdownMenuItem(
+                        value: m,
+                        child: Text(m, overflow: TextOverflow.ellipsis)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    update(() => selectedAccount = v);
+                  }
+                },
               ),
-              const SizedBox(height: 14),
-              if (accounts.isNotEmpty) ...[
-                Text(
-                  'Pay from Bank Account',
-                  style: TextStyle(
-                    color: mutedColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedAccount,
-                  isExpanded: true,
-                  dropdownColor: cardColor,
-                  style: TextStyle(color: textColor, fontSize: 13.5),
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  items: accounts.map((acc) {
-                    final bal = txProvider!.currentBalanceFor(acc);
-                    return DropdownMenuItem(
-                      value: acc.displayLabel,
-                      child: Text(
-                        '${acc.displayLabel} (Rs. ${money.format(bal)})',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val == null) return;
-                    setDialogState(() {
-                      selectedAccount = val;
-                    });
-                  },
-                ),
-              ] else
-                Text(
-                  'This Rs. ${money.format(bill['amount'])} payment will be deducted from your Available Balance.',
-                  style: TextStyle(color: mutedColor, fontSize: 12),
-                ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: categoryId,
+                isExpanded: true,
+                decoration: _inputDecoration(
+                    'Expense Category', Icons.category_outlined),
+                items: expenseCategories
+                    .map((c) => DropdownMenuItem(
+                        value: c.id,
+                        child: Text(c.name, overflow: TextOverflow.ellipsis)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    update(() => categoryId = v);
+                  }
+                },
+              ),
             ],
-          ),
+          )),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(
-                'Cancel',
-                style: TextStyle(color: mutedColor),
-              ),
-            ),
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel')),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: green,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Confirm'),
-            ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Confirm')),
           ],
         ),
       ),
     );
-
-    if (!mounted || confirmed != true) return;
-
-    if (bill['paid'] == true) return;
-
-    final billAmount = (bill['amount'] as num).toDouble();
-
-    if (txProvider != null) {
-      final balanceError = txProvider.validateExpenseBalance(
-        amount: billAmount,
-        paymentMethod: selectedAccount,
-      );
-      if (balanceError != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: red,
-            content: Text(balanceError),
-          ),
-        );
-        return;
-      }
+    if (!mounted ||
+        confirmed != true ||
+        uid == null ||
+        uid != FirebaseAuth.instance.currentUser?.uid) {
+      return;
     }
-
-    final now = DateTime.now();
-
-    setState(() {
-      bill['paid'] = true;
-      bill['paidDate'] = now;
-      if (selectedAccount.isNotEmpty) {
-        bill['paidAccount'] = selectedAccount;
-      }
-    });
-
-    if (txProvider != null) {
-      await txProvider.addTransaction(
-        TransactionItem(
-          id: 'bill_${bill['id'] ?? now.millisecondsSinceEpoch}_${now.microsecondsSinceEpoch}',
-          title: (bill['name'] ?? 'Bill Payment').toString(),
-          amount: billAmount,
-          type: TransactionType.expense,
-          categoryId: 'bills',
-          date: now,
-          paymentMethod: selectedAccount,
-          notes: 'Bill payment (${bill['category'] ?? 'Bill'})',
-          createdAt: now,
-        ),
-      );
+    final current = provider.getBillById(bill['id'] as String);
+    if (current == null || current.isPaid) {
+      return;
     }
+    if (current.amount != bill['amount']) {
+      _message('Bill amount changed. Please confirm again.', error: true);
+      return;
+    }
+    final matching = txProvider.bankAccounts
+        .where((a) => a.displayLabel == selectedAccount)
+        .toList();
+    if (selectedAccount != 'Cash' && matching.length != 1) {
+      _message('Select an available bank account.', error: true);
+      return;
+    }
+    final balance = selectedAccount == 'Cash'
+        ? txProvider.availableBalance
+        : txProvider.currentBalanceFor(matching.single);
+    if (current.amount > balance) {
+      _message('Insufficient available balance.', error: true);
+      return;
+    }
+    final ok = await provider.markAsPaid(current.id,
+        paymentMethod: selectedAccount, expenseCategoryId: categoryId);
+    if (!mounted || uid != FirebaseAuth.instance.currentUser?.uid) {
+      return;
+    }
+    _message(
+        ok
+            ? 'Bill payment recorded successfully'
+            : provider.error ?? 'Payment failed',
+        error: !ok);
+  }
 
-    if (!mounted) return;
-    widget.onBillsUpdated?.call(List<Map<String, dynamic>>.from(bills));
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: darkGreen,
-        content: Text(
-          selectedAccount.isNotEmpty
-              ? 'Bill paid & Rs. ${money.format(billAmount)} deducted from $selectedAccount'
-              : 'Bill paid & Rs. ${money.format(billAmount)} deducted from balance',
-        ),
-      ),
-    );
+  Future<void> _markAsUnpaid(Map<String, dynamic> bill) async {
+    final provider = _provider;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+              title: const Text('Undo recorded payment?'),
+              content: const Text(
+                  'This removes the linked automatic expense from SmartSpent. It does not refund a real bank payment.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Cancel')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text('Undo')),
+              ],
+            ));
+    if (!mounted ||
+        confirmed != true ||
+        uid == null ||
+        uid != FirebaseAuth.instance.currentUser?.uid) {
+      return;
+    }
+    final ok = await provider.markAsUnpaid(bill['id'] as String);
+    if (!mounted || uid != FirebaseAuth.instance.currentUser?.uid) {
+      return;
+    }
+    _message(
+        ok
+            ? 'Payment record reversed'
+            : provider.error ?? 'Unable to reverse payment',
+        error: !ok);
   }
 
   // ==========================================
@@ -986,6 +1012,7 @@ class _BillsTabState extends State<BillsTab> {
   Future<void> _deleteBill(
     Map<String, dynamic> bill,
   ) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1017,19 +1044,20 @@ class _BillsTabState extends State<BillsTab> {
       ),
     );
 
-    if (!mounted || confirmed != true) return;
+    if (!mounted ||
+        confirmed != true ||
+        uid == null ||
+        uid != FirebaseAuth.instance.currentUser?.uid) {
+      return;
+    }
 
-    setState(() {
-      bills.remove(bill);
-    });
-    widget.onBillsUpdated?.call(List<Map<String, dynamic>>.from(bills));
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: darkGreen,
-        content: Text('Bill deleted successfully'),
-      ),
-    );
+    final ok = await _provider.deleteBill(bill['id'] as String);
+    if (!mounted) {
+      return;
+    }
+    _message(
+        ok ? 'Bill deleted successfully' : _provider.error ?? 'Delete failed',
+        error: !ok);
   }
 
   // ==========================================
@@ -1039,6 +1067,9 @@ class _BillsTabState extends State<BillsTab> {
   Future<void> _showBillForm({
     Map<String, dynamic>? existingBill,
   }) async {
+    final provider = _provider;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    bool saving = false;
     final formKey = GlobalKey<FormState>();
 
     final nameController = TextEditingController(
@@ -1177,7 +1208,9 @@ class _BillsTabState extends State<BillsTab> {
                           );
                         }).toList(),
                         onChanged: (value) {
-                          if (value == null) return;
+                          if (value == null) {
+                            return;
+                          }
 
                           modalSetState(() {
                             category = value;
@@ -1289,7 +1322,9 @@ class _BillsTabState extends State<BillsTab> {
                           );
                         }).toList(),
                         onChanged: (value) {
-                          if (value == null) return;
+                          if (value == null) {
+                            return;
+                          }
 
                           modalSetState(() {
                             repeat = value;
@@ -1325,7 +1360,9 @@ class _BillsTabState extends State<BillsTab> {
                           );
                         }).toList(),
                         onChanged: (value) {
-                          if (value == null) return;
+                          if (value == null) {
+                            return;
+                          }
 
                           modalSetState(() {
                             reminder = value;
@@ -1356,51 +1393,65 @@ class _BillsTabState extends State<BillsTab> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed: () {
-                            if (!formKey.currentState!.validate()) {
-                              return;
-                            }
-
-                            final data = <String, dynamic>{
-                              'name': nameController.text.trim(),
-                              'amount': double.parse(
-                                amountController.text,
-                              ),
-                              'category': category,
-                              'dueDate': dueDate,
-                              'repeat': repeat,
-                              'reminder': reminder,
-                              'notes': notesController.text.trim(),
-                              'paid': existingBill?['paid'] ?? false,
-                              'paidDate': existingBill?['paidDate'],
-                            };
-
-                            setState(() {
-                              if (existingBill == null) {
-                                bills.add(data);
-                              } else {
-                                existingBill.addAll(data);
-                              }
-
-                              selectedFilter = 'All';
-                            });
-                            widget.onBillsUpdated?.call(
-                              List<Map<String, dynamic>>.from(bills),
-                            );
-
-                            Navigator.pop(sheetContext);
-
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: darkGreen,
-                                content: Text(
-                                  existingBill == null
-                                      ? 'Bill added successfully'
-                                      : 'Bill updated successfully',
-                                ),
-                              ),
-                            );
-                          },
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  if (!formKey.currentState!.validate() ||
+                                      uid == null ||
+                                      uid !=
+                                          FirebaseAuth
+                                              .instance.currentUser?.uid) {
+                                    return;
+                                  }
+                                  modalSetState(() => saving = true);
+                                  final amount = double.parse(
+                                      amountController.text.trim());
+                                  final original = existingBill == null
+                                      ? null
+                                      : provider.getBillById(
+                                          existingBill['id'] as String);
+                                  final bool ok;
+                                  if (existingBill == null) {
+                                    ok = await provider.addBill(
+                                        name: nameController.text,
+                                        category: category,
+                                        amount: amount,
+                                        dueDate: dueDate,
+                                        repeat: repeat,
+                                        reminder: reminder,
+                                        notes: notesController.text);
+                                  } else if (original != null) {
+                                    ok = await provider.updateBill(
+                                        original.copyWith(
+                                            name: nameController.text,
+                                            category: category,
+                                            amount: amount,
+                                            dueDate: dueDate,
+                                            repeat: repeat,
+                                            reminder: reminder,
+                                            notes: notesController.text));
+                                  } else {
+                                    ok = false;
+                                  }
+                                  if (!mounted ||
+                                      !sheetContext.mounted ||
+                                      uid !=
+                                          FirebaseAuth
+                                              .instance.currentUser?.uid) {
+                                    return;
+                                  }
+                                  modalSetState(() => saving = false);
+                                  if (ok) {
+                                    setState(() => selectedFilter = 'All');
+                                    Navigator.pop(sheetContext);
+                                  }
+                                  _message(
+                                      ok
+                                          ? 'Bill saved successfully'
+                                          : provider.error ??
+                                              'Unable to save bill',
+                                      error: !ok);
+                                },
                           style: FilledButton.styleFrom(
                             backgroundColor: green,
                             foregroundColor: Colors.white,
@@ -1542,7 +1593,9 @@ class _BillsTabState extends State<BillsTab> {
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
-            onPressed: () => _showBillForm(),
+            onPressed: _provider.isSaving || !_provider.isLoggedIn
+                ? null
+                : () => _showBillForm(),
             icon: const Icon(Icons.add),
             label: const Text('Add Bill'),
             style: FilledButton.styleFrom(

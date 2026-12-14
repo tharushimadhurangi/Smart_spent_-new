@@ -1,5 +1,6 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -38,7 +39,6 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  // Show application messages
   void showMessage(String message) {
     if (!mounted) return;
 
@@ -110,16 +110,39 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // Google login for Chrome and Web
+  // Google Login for Chrome/Web and Android
   Future<void> googleLogin() async {
+    if (isGoogleLoading || isLoading) return;
+
     setState(() {
       isGoogleLoading = true;
     });
 
     try {
-      final GoogleAuthProvider provider = GoogleAuthProvider();
+      if (kIsWeb) {
+        // Chrome / Web Google Login
+        final GoogleAuthProvider provider = GoogleAuthProvider();
 
-      await FirebaseAuth.instance.signInWithPopup(provider);
+        await FirebaseAuth.instance.signInWithPopup(provider);
+      } else {
+        // Android Google Login
+        final GoogleSignIn googleSignIn = GoogleSignIn.instance;
+
+        await googleSignIn.initialize();
+
+        final GoogleSignInAccount googleUser =
+            await googleSignIn.authenticate();
+
+        final GoogleSignInAuthentication googleAuth =
+            googleUser.authentication;
+
+        final OAuthCredential credential =
+            GoogleAuthProvider.credential(
+          idToken: googleAuth.idToken,
+        );
+
+        await FirebaseAuth.instance.signInWithCredential(credential);
+      }
 
       if (!mounted) return;
 
@@ -133,7 +156,7 @@ class _LoginPageState extends State<LoginPage> {
     } on FirebaseAuthException catch (e) {
       showMessage(e.message ?? 'Google sign-in failed.');
     } catch (e) {
-      showMessage('Google sign-in failed. Please try again.');
+      showMessage('Google sign-in failed: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -143,7 +166,7 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // Navigate to password recovery with email prefilled
+  // Navigate to password recovery
   void forgotPassword() {
     Navigator.push(
       context,
@@ -165,7 +188,6 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  // Input decoration
   InputDecoration inputDecoration({
     required String hint,
     required IconData icon,
@@ -226,7 +248,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  // Original SmartSpend logo
+  // SmartSpend Logo
   Widget buildLogo() {
     return Padding(
       padding: const EdgeInsets.only(
@@ -278,7 +300,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  // Original multicolour Google icon
+  // Google Icon
   Widget googleIcon() {
     return SvgPicture.string(
       '''
@@ -317,14 +339,12 @@ class _LoginPageState extends State<LoginPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Logo
                         Center(
                           child: buildLogo(),
                         ),
 
                         const SizedBox(height: 20),
 
-                        // Heading
                         const Center(
                           child: Text(
                             'Login to Your Account',
@@ -339,7 +359,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 8),
 
-                        // Description
                         const Center(
                           child: Text(
                             'Access your SmartSpend account and\n'
@@ -356,7 +375,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 25),
 
-                        // Email label
                         const Text(
                           'Email Address',
                           style: TextStyle(
@@ -368,7 +386,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 7),
 
-                        // Email field
                         TextFormField(
                           controller: emailController,
                           keyboardType: TextInputType.emailAddress,
@@ -399,7 +416,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 15),
 
-                        // Password label
                         const Text(
                           'Password',
                           style: TextStyle(
@@ -411,7 +427,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 7),
 
-                        // Password field
                         TextFormField(
                           controller: passwordController,
                           obscureText: obscurePassword,
@@ -450,7 +465,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 3),
 
-                        // Remember me and forgot password
                         Row(
                           children: [
                             SizedBox(
@@ -503,7 +517,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 9),
 
-                        // OR divider
                         const Row(
                           children: [
                             Expanded(
@@ -536,7 +549,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 17),
 
-                        // Google sign in button
                         SizedBox(
                           width: double.infinity,
                           height: 48,
@@ -582,7 +594,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 17),
 
-                        // Login button
                         SizedBox(
                           width: double.infinity,
                           height: 51,
@@ -628,7 +639,6 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 8),
 
-                        // Sign up navigation
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [

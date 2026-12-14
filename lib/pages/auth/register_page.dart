@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../auth_gate.dart';
@@ -55,7 +56,7 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  // Create account using Firebase
+  // Create account using Firebase Authentication + Firestore
   Future<void> register() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -73,11 +74,33 @@ class _RegisterPageState extends State<RegisterPage> {
         password: passwordController.text.trim(),
       );
 
-      await credential.user?.updateDisplayName(
-        nameController.text.trim(),
-      );
+      final user = credential.user;
+      if (user == null) {
+        showMessage('Account creation failed. Please try again.');
+        return;
+      }
 
-      await credential.user?.reload();
+      final fullName = nameController.text.trim();
+
+      // Save name to Firebase Authentication profile
+      await user.updateDisplayName(fullName);
+      await user.reload();
+
+      // Save user profile details to Firestore
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .set({
+        'uid': user.uid,
+        'name': fullName,
+        'email': emailController.text.trim(),
+        'phone': '',
+        'dob': '',
+        'gender': '',
+        'photoURL': user.photoURL ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
       if (!mounted) return;
 
@@ -109,7 +132,9 @@ class _RegisterPageState extends State<RegisterPage> {
 
       showMessage(message);
     } catch (e) {
+      if (!mounted) return;
       showMessage('Something went wrong. Please try again.');
+      debugPrint('Registration / Firestore error: $e');
     } finally {
       if (mounted) {
         setState(() => isLoading = false);
@@ -117,14 +142,33 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
-  // Google sign up for Web and Chrome
+  // Google sign up for Web and Chrome + save profile to Firestore
   Future<void> googleSignUp() async {
     setState(() => isGoogleLoading = true);
 
     try {
       final provider = GoogleAuthProvider();
 
-      await FirebaseAuth.instance.signInWithPopup(provider);
+      final result =
+          await FirebaseAuth.instance.signInWithPopup(provider);
+
+      final user = result.user;
+      if (user != null) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .set({
+          'uid': user.uid,
+          'name': user.displayName ?? '',
+          'email': user.email ?? '',
+          'phone': '',
+          'dob': '',
+          'gender': '',
+          'photoURL': user.photoURL ?? '',
+          'updatedAt': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
 
       if (!mounted) return;
 
@@ -136,9 +180,12 @@ class _RegisterPageState extends State<RegisterPage> {
         (route) => false,
       );
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
       showMessage(e.message ?? 'Google sign-up failed.');
     } catch (e) {
+      if (!mounted) return;
       showMessage('Google sign-up failed.');
+      debugPrint('Google sign-up / Firestore error: $e');
     } finally {
       if (mounted) {
         setState(() => isGoogleLoading = false);
