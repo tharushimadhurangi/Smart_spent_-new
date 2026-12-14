@@ -97,7 +97,7 @@ class PrivacyPolicyPage extends StatelessWidget {
 
             section(
               '2. Account Registration and Login',
-              'Users can register using an email address and password '
+              'Users can register using an email  and password '
               'or sign in using a Google account.\n\n'
               'Firebase Authentication is used to manage user '
               'authentication. SmartSpent does not directly store '
