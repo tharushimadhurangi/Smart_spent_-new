@@ -424,42 +424,65 @@ class _DashboardTabState extends State<DashboardTab> {
                             const SizedBox(height: 16),
 
                             // Live Upcoming Bills Card + Savings Goals Summary Row
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _moduleSummaryTile(
-                                    title: 'Upcoming Bills',
-                                    subtitle: upcomingBills.isNotEmpty
-                                        ? '${upcomingBills.length} unpaid • ${upcomingBills.first.name}'
-                                        : 'No upcoming bills',
-                                    icon: Icons.receipt_long_rounded,
-                                    color: AppColors.warning,
-                                    surfaceColor: surfaceColor,
-                                    borderColor: borderColor,
-                                    textColor: textColor,
-                                    mutedColor: mutedColor,
-                                    onTap: () => widget.onNavigateTab?.call(
-                                      SmartSpendDrawer.indexBills,
-                                    ),
+                            Builder(
+                              builder: (context) {
+                                final double upcomingTotal =
+                                    upcomingBills.fold<double>(
+                                  0.0,
+                                  (sum, bill) => sum + bill.amount,
+                                );
+                                final String? upcomingAmountText =
+                                    upcomingBills.isEmpty
+                                        ? null
+                                        : (isVisible
+                                            ? 'Total: ${TransactionItem.formatCurrency(upcomingTotal)}'
+                                            : 'Total: LKR ••••••');
+
+                                return IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        child: _moduleSummaryTile(
+                                          title: 'Upcoming Bills',
+                                          subtitle: upcomingBills.isNotEmpty
+                                              ? '${upcomingBills.length} unpaid • ${upcomingBills.first.name}'
+                                              : 'No upcoming bills',
+                                          amountText: upcomingAmountText,
+                                          icon: Icons.receipt_long_rounded,
+                                          color: AppColors.warning,
+                                          surfaceColor: surfaceColor,
+                                          borderColor: borderColor,
+                                          textColor: textColor,
+                                          mutedColor: mutedColor,
+                                          onTap: () =>
+                                              widget.onNavigateTab?.call(
+                                            SmartSpendDrawer.indexBills,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: _moduleSummaryTile(
+                                          title: 'Savings Goals',
+                                          subtitle: 'Track savings targets',
+                                          icon: Icons.flag_rounded,
+                                          color: AppColors.primary,
+                                          surfaceColor: surfaceColor,
+                                          borderColor: borderColor,
+                                          textColor: textColor,
+                                          mutedColor: mutedColor,
+                                          onTap: () =>
+                                              widget.onNavigateTab?.call(
+                                            SmartSpendDrawer.indexGoals,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _moduleSummaryTile(
-                                    title: 'Savings Goals',
-                                    subtitle: 'Track savings targets',
-                                    icon: Icons.flag_rounded,
-                                    color: AppColors.primary,
-                                    surfaceColor: surfaceColor,
-                                    borderColor: borderColor,
-                                    textColor: textColor,
-                                    mutedColor: mutedColor,
-                                    onTap: () => widget.onNavigateTab?.call(
-                                      SmartSpendDrawer.indexGoals,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                );
+                              },
                             ),
 
                             const SizedBox(height: 22),
@@ -1131,6 +1154,7 @@ class _DashboardTabState extends State<DashboardTab> {
   Widget _moduleSummaryTile({
     required String title,
     required String subtitle,
+    String? amountText,
     required IconData icon,
     required Color color,
     required Color surfaceColor,
@@ -1192,6 +1216,21 @@ class _DashboardTabState extends State<DashboardTab> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: mutedColor, fontSize: 11),
                 ),
+                if (amountText != null) ...[
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      amountText,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
