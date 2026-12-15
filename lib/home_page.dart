@@ -6,6 +6,7 @@ import 'tabs/warranties_tab.dart';
 
 // Providers
 import 'providers/bill_provider.dart';
+import 'providers/transaction_provider.dart';
 
 // Tabs
 import 'tabs/profile_tab.dart';
@@ -220,6 +221,15 @@ class _HomePageState extends State<HomePage> {
     }).toList();
 
     _liveBills.value = updatedBills;
+
+    try {
+      Provider.of<TransactionProvider>(
+        context,
+        listen: false,
+      ).syncBillNotifications(provider.bills);
+    } catch (_) {
+      // Safe fallback when TransactionProvider is not in widget tree.
+    }
   }
 
   // ==========================================

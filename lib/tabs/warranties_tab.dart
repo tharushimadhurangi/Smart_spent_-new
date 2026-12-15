@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/transaction_provider.dart';
 
 class WarrantiesTab extends StatefulWidget {
   const WarrantiesTab({super.key});
@@ -66,6 +69,40 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
       default:
         return Colors.red;
     }
+  }
+
+  String _lastWarrantySyncSignature = '';
+
+  void _scheduleWarrantyNotificationSync(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    final entries = docs.map((doc) {
+      final data = doc.data();
+      final expiry = parseDate(data['expiryDate']);
+      return <String, dynamic>{
+        'id': doc.id,
+        'productName': (data['productName'] ?? 'Product').toString(),
+        'expiryDate': expiry,
+      };
+    }).toList();
+
+    final signature = entries
+        .map((e) => '${e['id']}:${e['productName']}:${e['expiryDate']}')
+        .join('|');
+    if (signature == _lastWarrantySyncSignature) return;
+    _lastWarrantySyncSignature = signature;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        Provider.of<TransactionProvider>(
+          context,
+          listen: false,
+        ).syncWarrantyNotifications(entries);
+      } catch (_) {
+        // Safe fallback if TransactionProvider is absent.
+      }
+    });
   }
 
   @override
@@ -616,6 +653,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
           }
 
           final all = snapshot.data?.docs ?? [];
+          _scheduleWarrantyNotificationSync(all);
 
           final active = all.where(
             (doc) => warrantyStatus(
