@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/bank_account_model.dart';
+import '../models/bill_model.dart';
 import '../models/category_model.dart';
+import '../models/notification_model.dart';
 import '../models/transaction_model.dart';
 
+import '../services/notification_service.dart';
 import '../services/transaction_storage.dart';
 import '../services/transaction_service.dart';
 import '../services/bank_account_service.dart';
@@ -31,6 +34,18 @@ class TransactionProvider extends ChangeNotifier {
   List<BankAccount> _bankAccounts = [];
 
   List<TransactionCategory> _customCategories = [];
+
+  List<AppNotification> _notifications = [];
+
+  Set<String> _seenNotificationKeys = <String>{};
+
+  bool _notificationsReady = false;
+
+  String? _notificationsUserId;
+
+  List<BillModel>? _pendingBillSync;
+
+  List<Map<String, dynamic>>? _pendingWarrantySync;
 
   bool _isLoading = true;
 
@@ -265,6 +280,25 @@ class TransactionProvider extends ChangeNotifier {
   List<TransactionCategory> get allCustomCategories =>
       List.unmodifiable(_customCategories);
 
+  // ==========================================
+  // NOTIFICATIONS
+  // ==========================================
+
+  List<AppNotification> get notifications {
+    final list = List<AppNotification>.from(_notifications);
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return List.unmodifiable(list);
+  }
+
+  List<AppNotification> get unreadNotifications {
+    return List.unmodifiable(
+      notifications.where((item) => !item.isRead),
+    );
+  }
+
+  int get unreadNotificationCount =>
+      _notifications.where((item) => !item.isRead).length;
+
   List<TransactionCategory> categoriesFor(
     TransactionType type,
   ) {
@@ -404,6 +438,15 @@ class TransactionProvider extends ChangeNotifier {
 
     _customCategories = [];
 
+    if (_notificationsUserId != userId) {
+      _notifications = [];
+      _seenNotificationKeys = <String>{};
+      _notificationsReady = false;
+      _notificationsUserId = userId;
+      _pendingBillSync = null;
+      _pendingWarrantySync = null;
+    }
+
     TransactionCategory.setCustomCategories([]);
 
     _notify();
@@ -436,6 +479,35 @@ class TransactionProvider extends ChangeNotifier {
       final categories = await TransactionStorage.loadCustomCategories(
         userId: userId,
       );
+
+      // Load local notifications & deduplication keys.
+
+      final localNotifications = await NotificationService.loadNotifications(
+        userId: userId,
+      );
+      final localSeenKeys = await NotificationService.loadSeenDedupeKeys(
+        userId: userId,
+      );
+
+      if (!isCurrent()) return;
+
+      _mergeLoadedNotifications(
+        localNotifications,
+        localSeenKeys,
+      );
+      _notificationsReady = true;
+
+      if (_pendingBillSync != null) {
+        final pendingBills = _pendingBillSync!;
+        _pendingBillSync = null;
+        await _applyBillNotifications(pendingBills, userId: userId);
+      }
+
+      if (_pendingWarrantySync != null) {
+        final pendingWarranties = _pendingWarrantySync!;
+        _pendingWarrantySync = null;
+        await _applyWarrantyNotifications(pendingWarranties, userId: userId);
+      }
 
       if (!isCurrent()) return;
 
@@ -910,6 +982,10 @@ class TransactionProvider extends ChangeNotifier {
         );
       });
 
+      if (!_disposed && userId == _currentUserId) {
+        await _recordTransactionNotification(scopedItem);
+      }
+
       return;
     }
 
@@ -927,6 +1003,10 @@ class TransactionProvider extends ChangeNotifier {
       List<TransactionItem>.from(_transactions),
       userId: userId,
     );
+
+    if (!_disposed && userId == _currentUserId) {
+      await _recordTransactionNotification(scopedItem);
+    }
   }
 
   // ==========================================
@@ -1375,6 +1455,259 @@ class TransactionProvider extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  // ==========================================
+  // NOTIFICATION MANAGEMENT
+  // ==========================================
+
+  void _mergeLoadedNotifications(
+    List<AppNotification> loaded,
+    Set<String> loadedKeys,
+  ) {
+    final existingIds = _notifications.map((n) => n.id).toSet();
+    final merged = List<AppNotification>.from(_notifications);
+
+    for (final item in loaded) {
+      if (!existingIds.contains(item.id)) {
+        merged.add(item);
+        existingIds.add(item.id);
+      }
+    }
+
+    merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _notifications = merged;
+
+    final keys = <String>{...loadedKeys, ..._seenNotificationKeys};
+    for (final item in merged) {
+      final key = item.dedupeKey;
+      if (key != null && key.isNotEmpty) {
+        keys.add(key);
+      }
+    }
+    _seenNotificationKeys = keys;
+  }
+
+  Future<void> _persistNotifications({
+    required String? userId,
+    bool saveKeys = false,
+  }) async {
+    final snapshot = List<AppNotification>.from(_notifications);
+    final keysSnapshot = Set<String>.from(_seenNotificationKeys);
+
+    await NotificationService.saveNotifications(
+      snapshot,
+      userId: userId,
+    );
+    if (saveKeys) {
+      await NotificationService.saveSeenDedupeKeys(
+        keysSnapshot,
+        userId: userId,
+      );
+    }
+  }
+
+  Future<void> _recordTransactionNotification(TransactionItem item) async {
+    final notification = item.isIncome
+        ? NotificationService.createIncomeNotification(item)
+        : NotificationService.createExpenseNotification(item);
+    await addNotification(notification);
+  }
+
+  Future<void> addNotification(AppNotification notification) async {
+    if (_disposed) return;
+
+    final key = notification.dedupeKey;
+    if (key != null && key.isNotEmpty) {
+      if (_seenNotificationKeys.contains(key) ||
+          _notifications.any((n) => n.dedupeKey == key)) {
+        return;
+      }
+      _seenNotificationKeys.add(key);
+    }
+
+    _notifications.insert(0, notification);
+    _notify();
+
+    await _persistNotifications(
+      userId: _currentUserId,
+      saveKeys: key != null && key.isNotEmpty,
+    );
+  }
+
+  Future<void> addBillPaidNotification({
+    required String billName,
+    required double amount,
+    required String paymentMethod,
+    DateTime? paidDate,
+  }) async {
+    await addNotification(
+      NotificationService.createBillPaidNotification(
+        billName: billName,
+        amount: amount,
+        paymentMethod: paymentMethod,
+        paidDate: paidDate,
+      ),
+    );
+  }
+
+  Future<void> syncBillNotifications(List<BillModel> bills) async {
+    if (_disposed) return;
+    if (!_notificationsReady) {
+      _pendingBillSync = List<BillModel>.from(bills);
+      return;
+    }
+    await _applyBillNotifications(bills, userId: _currentUserId);
+  }
+
+  Future<void> _applyBillNotifications(
+    List<BillModel> bills, {
+    required String? userId,
+  }) async {
+    if (_disposed || userId != _currentUserId) return;
+
+    var addedAny = false;
+    var addedKeys = false;
+
+    for (final bill in bills) {
+      if (bill.isPaid) continue;
+
+      if (bill.isOverdue) {
+        final item = NotificationService.createBillOverdueNotification(bill);
+        final key = item.dedupeKey!;
+        if (!_seenNotificationKeys.contains(key) &&
+            !_notifications.any((n) => n.dedupeKey == key)) {
+          _seenNotificationKeys.add(key);
+          _notifications.insert(0, item);
+          addedAny = true;
+          addedKeys = true;
+        }
+      } else if (bill.shouldRemind && bill.reminderDate != null) {
+        final item = NotificationService.createBillReminderNotification(
+          bill,
+          reminderDate: bill.reminderDate!,
+        );
+        final key = item.dedupeKey!;
+        if (!_seenNotificationKeys.contains(key) &&
+            !_notifications.any((n) => n.dedupeKey == key)) {
+          _seenNotificationKeys.add(key);
+          _notifications.insert(0, item);
+          addedAny = true;
+          addedKeys = true;
+        }
+      }
+    }
+
+    if (addedAny) {
+      _notify();
+      await _persistNotifications(
+        userId: userId,
+        saveKeys: addedKeys,
+      );
+    }
+  }
+
+  Future<void> syncWarrantyNotifications(
+    List<Map<String, dynamic>> warranties,
+  ) async {
+    if (_disposed) return;
+    if (!_notificationsReady) {
+      _pendingWarrantySync = warranties
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      return;
+    }
+    await _applyWarrantyNotifications(warranties, userId: _currentUserId);
+  }
+
+  Future<void> _applyWarrantyNotifications(
+    List<Map<String, dynamic>> warranties, {
+    required String? userId,
+  }) async {
+    if (_disposed || userId != _currentUserId) return;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var addedAny = false;
+    var addedKeys = false;
+
+    for (final raw in warranties) {
+      final id = (raw['id'] ?? '').toString().trim();
+      final productName = (raw['productName'] ?? 'Product').toString().trim();
+      final expiry = raw['expiryDate'];
+      if (id.isEmpty || expiry is! DateTime) continue;
+
+      final endDate = DateTime(expiry.year, expiry.month, expiry.day);
+      final diff = endDate.difference(today).inDays;
+
+      AppNotification? item;
+      if (diff < 0) {
+        item = NotificationService.createWarrantyExpiredNotification(
+          id: id,
+          productName: productName.isEmpty ? 'Product' : productName,
+          expiryDate: expiry,
+        );
+      } else if (diff <= 30) {
+        item = NotificationService.createWarrantyExpiringNotification(
+          id: id,
+          productName: productName.isEmpty ? 'Product' : productName,
+          expiryDate: expiry,
+        );
+      }
+
+      if (item != null) {
+        final key = item.dedupeKey!;
+        if (!_seenNotificationKeys.contains(key) &&
+            !_notifications.any((n) => n.dedupeKey == key)) {
+          _seenNotificationKeys.add(key);
+          _notifications.insert(0, item);
+          addedAny = true;
+          addedKeys = true;
+        }
+      }
+    }
+
+    if (addedAny) {
+      _notify();
+      await _persistNotifications(
+        userId: userId,
+        saveKeys: addedKeys,
+      );
+    }
+  }
+
+  Future<void> markNotificationAsRead(String id) async {
+    if (_disposed) return;
+    final index = _notifications.indexWhere((item) => item.id == id);
+    if (index == -1 || _notifications[index].isRead) return;
+
+    _notifications[index] = _notifications[index].copyWith(isRead: true);
+    _notify();
+
+    await _persistNotifications(userId: _currentUserId);
+  }
+
+  Future<void> markAllNotificationsAsRead() async {
+    if (_disposed) return;
+    final hasUnread = _notifications.any((item) => !item.isRead);
+    if (!hasUnread) return;
+
+    _notifications = _notifications
+        .map((item) => item.isRead ? item : item.copyWith(isRead: true))
+        .toList();
+    _notify();
+
+    await _persistNotifications(userId: _currentUserId);
+  }
+
+  Future<void> clearAllNotifications() async {
+    if (_disposed) return;
+    if (_notifications.isEmpty) return;
+
+    _notifications = [];
+    _notify();
+
+    await _persistNotifications(userId: _currentUserId);
   }
 
   // ==========================================

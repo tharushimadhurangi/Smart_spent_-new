@@ -960,6 +960,13 @@ class _BillsTabState extends State<BillsTab> {
     }
     final ok = await provider.markAsPaid(current.id,
         paymentMethod: selectedAccount, expenseCategoryId: categoryId);
+    if (ok && uid == FirebaseAuth.instance.currentUser?.uid) {
+      await txProvider.addBillPaidNotification(
+        billName: current.name,
+        amount: current.amount,
+        paymentMethod: selectedAccount,
+      );
+    }
     if (!mounted || uid != FirebaseAuth.instance.currentUser?.uid) {
       return;
     }

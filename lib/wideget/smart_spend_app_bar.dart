@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/bill_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../screens/notifications_screen.dart';
 import '../theme/app_theme.dart';
 import 'smart_spend_logo.dart';
 
@@ -27,104 +27,12 @@ class SmartSpendAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.extraActions,
   });
 
-  void _showNotificationsSheet(BuildContext context) {
-    final billProvider = _tryReadBillProvider(context);
-    final upcomingCount = billProvider?.upcomingBills.length ?? 0;
-    final overdueCount =
-        billProvider?.bills.where((b) => b.isOverdue && !b.isPaid).length ?? 0;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  void _openNotifications(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const NotificationsScreen(),
       ),
-      builder: (ctx) {
-        final textColor = Theme.of(ctx).colorScheme.onSurface;
-        final mutedColor = SmartSpendThemeTokens.muted(ctx);
-        final cardColor = SmartSpendThemeTokens.cardSurface(ctx);
-        final borderColor = SmartSpendThemeTokens.border(ctx);
-
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: borderColor,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.notifications_active_outlined,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Notifications',
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (overdueCount > 0 || upcomingCount > 0) ...[
-                      Text(
-                        'Bill Reminders: $upcomingCount upcoming, $overdueCount overdue',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                    Text(
-                      'Dedicated Notifications Center screen is not implemented yet by the relevant team module.',
-                      style: TextStyle(
-                        color: mutedColor,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
-  }
-
-  BillProvider? _tryReadBillProvider(BuildContext context) {
-    try {
-      return Provider.of<BillProvider>(context, listen: false);
-    } catch (_) {
-      return null;
-    }
   }
 
   @override
@@ -138,6 +46,7 @@ class SmartSpendAppBar extends StatelessWidget implements PreferredSizeWidget {
     final surfaceColor = SmartSpendThemeTokens.cardSurface(context);
     final borderColor = SmartSpendThemeTokens.border(context);
     final provider = context.watch<TransactionProvider>();
+    final unreadCount = provider.unreadNotificationCount;
     final userName = provider.currentUserName;
     final initial = userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
     final photoUrl = provider.currentUserPhotoUrl;
@@ -186,20 +95,52 @@ class SmartSpendAppBar extends StatelessWidget implements PreferredSizeWidget {
             padding: const EdgeInsets.only(right: 6),
             child: IconButton(
               tooltip: 'Notifications',
-              onPressed: () => _showNotificationsSheet(context),
-              icon: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: surfaceColor,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Icon(
-                  Icons.notifications_none_rounded,
-                  color: textColor,
-                  size: 20,
-                ),
+              onPressed: () => _openNotifications(context),
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: surfaceColor,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Icon(
+                      Icons.notifications_none_rounded,
+                      color: textColor,
+                      size: 20,
+                    ),
+                  ),
+                  if (unreadCount > 0)
+                    Positioned(
+                      right: -4,
+                      top: -4,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 18,
+                          minHeight: 18,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: bgColor, width: 1.5),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          unreadCount > 99 ? '99+' : '$unreadCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

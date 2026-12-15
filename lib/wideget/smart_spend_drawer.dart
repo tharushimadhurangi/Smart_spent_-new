@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/transaction_provider.dart';
 import '../screens/bank_accounts_screen.dart';
+import '../screens/notifications_screen.dart';
 import '../screens/transaction_history_screen.dart';
 import '../theme/app_theme.dart';
 import 'smart_spend_logo.dart';
@@ -47,48 +48,10 @@ class SmartSpendDrawer extends StatelessWidget {
     );
   }
 
-  void _showNotificationsSheet(BuildContext context) {
+  void _openNotifications(BuildContext context) {
     Navigator.of(context).pop();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.notifications_none_rounded,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Notifications',
-                  style: TextStyle(
-                    color: Theme.of(ctx).colorScheme.onSurface,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'The dedicated Notifications Center module (notifications_screen.dart) has not been implemented yet.',
-              style: TextStyle(
-                color: SmartSpendThemeTokens.muted(ctx),
-                fontSize: 13.5,
-              ),
-            ),
-          ],
-        ),
-      ),
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
     );
   }
 
@@ -353,8 +316,10 @@ class SmartSpendDrawer extends StatelessWidget {
                     ),
                     _DrawerTile(
                       icon: Icons.notifications_none_rounded,
-                      label: 'Notifications',
-                      onTap: () => _showNotificationsSheet(context),
+                      label: provider.unreadNotificationCount > 0
+                          ? 'Notifications (${provider.unreadNotificationCount})'
+                          : 'Notifications',
+                      onTap: () => _openNotifications(context),
                     ),
                     Divider(color: borderColor, height: 18),
                     const _DrawerSectionTitle('Account & Settings'),
