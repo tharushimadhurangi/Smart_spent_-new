@@ -110,11 +110,7 @@ class _HomePageState extends State<HomePage> {
       const ReportsTab(),
 
       // 5 - Warranties
-      const PlaceholderTab(
-        title: 'Warranties',
-        icon: Icons.verified_outlined,
-        showAppBar: false,
-      ),
+      const WarrantiesTab(),
 
       // 6 - Profile
       const ProfileTab(),

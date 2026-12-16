@@ -1,8 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../providers/transaction_provider.dart';
 
@@ -14,12 +16,20 @@ class WarrantiesTab extends StatefulWidget {
 }
 
 class _WarrantiesTabState extends State<WarrantiesTab> {
-  final TextEditingController searchController =
-      TextEditingController();
+  final TextEditingController searchController = TextEditingController();
 
   String selectedFilter = 'All';
+  String selectedCategory = 'All Categories';
 
-  final Color primaryColor = const Color(0xFF7C4DFF);
+  static const List<String> categories = [
+    'Electronics',
+    'Home Appliances',
+    'Furniture',
+    'Vehicles',
+    'Other',
+  ];
+
+  final Color primaryColor = const Color(0xFF4CAF50);
 
   CollectionReference<Map<String, dynamic>> get warrantyRef {
     final uid = FirebaseAuth.instance.currentUser!.uid;
@@ -42,7 +52,8 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
         '${date.year}';
   }
 
-  String warrantyStatus(DateTime expiry) {
+  String warrantyStatus(DateTime expiry, {bool lifetime = false}) {
+    if (lifetime) return 'Lifetime';
     final now = DateTime.now();
 
     final today = DateTime(now.year, now.month, now.day);
@@ -66,6 +77,8 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
         return Colors.green;
       case 'Expiring Soon':
         return Colors.orange;
+      case 'Lifetime':
+        return Colors.teal;
       default:
         return Colors.red;
     }
@@ -174,7 +187,8 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
     final theme = Theme.of(context);
 
     final expiry = parseDate(item['expiryDate']);
-    final status = warrantyStatus(expiry);
+    final lifetime = item['lifetime'] == true;
+    final status = warrantyStatus(expiry, lifetime: lifetime);
     final color = getStatusColor(status);
 
     return Container(
@@ -203,9 +217,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
               size: 30,
             ),
           ),
-
           const SizedBox(width: 14),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,37 +230,42 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
-
                 const SizedBox(height: 4),
-
                 Text(
-                  'Brand: ${item['brand'] ?? '-'}',
+                  '${item['category'] ?? 'Electronics'} · ${item['brand'] ?? '-'}',
                   style: theme.textTheme.bodyMedium,
                 ),
-
                 const SizedBox(height: 4),
-
                 Text(
                   'Serial No: ${item['serialNumber'] ?? '-'}',
                   style: theme.textTheme.bodySmall,
                 ),
-
+                if ((item['provider'] ?? '').toString().isNotEmpty ||
+                    (item['price'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if ((item['provider'] ?? '').toString().isNotEmpty)
+                        'Retailer: ${item['provider']}',
+                      if ((item['price'] ?? '').toString().isNotEmpty)
+                        'Rs. ${item['price']}',
+                    ].join(' / '),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
                 const SizedBox(height: 8),
-
                 Text(
                   'Purchased: ${formatDate(parseDate(item['purchaseDate']))}',
                   style: theme.textTheme.bodySmall,
                 ),
-
                 const SizedBox(height: 4),
-
                 Text(
-                  'Expires: ${formatDate(expiry)}',
+                  lifetime
+                      ? 'Lifetime warranty'
+                      : 'Expires: ${formatDate(expiry)}',
                   style: theme.textTheme.bodySmall,
                 ),
-
                 const SizedBox(height: 8),
-
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
@@ -270,11 +287,14 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
               ],
             ),
           ),
-
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'edit') {
                 showWarrantyForm(doc: doc);
+              }
+
+              if (value == 'qr') {
+                showQRCode(doc);
               }
 
               if (value == 'delete') {
@@ -289,6 +309,16 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                     Icon(Icons.edit_outlined),
                     SizedBox(width: 8),
                     Text('Edit'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'qr',
+                child: Row(
+                  children: [
+                    Icon(Icons.qr_code),
+                    SizedBox(width: 8),
+                    Text('View QR Code'),
                   ],
                 ),
               ),
@@ -380,9 +410,17 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
       text: data?['notes'] ?? '',
     );
 
-    DateTime purchaseDate = data != null
-        ? parseDate(data['purchaseDate'])
-        : DateTime.now();
+    final priceController = TextEditingController(
+      text: data?['price']?.toString() ?? '',
+    );
+
+    String category = data?['category'] ?? 'Electronics';
+    bool lifetime = data?['lifetime'] == true;
+    String fileName = data?['fileName'] ?? '';
+    String? fileUrl = data?['fileUrl'] as String?;
+
+    DateTime purchaseDate =
+        data != null ? parseDate(data['purchaseDate']) : DateTime.now();
 
     DateTime expiryDate = data != null
         ? parseDate(data['expiryDate'])
@@ -397,7 +435,6 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
               title: Text(
                 editing ? 'Edit Warranty' : 'Add Warranty',
               ),
-
               content: SizedBox(
                 width: 450,
                 child: SingleChildScrollView(
@@ -411,9 +448,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                           prefixIcon: Icon(Icons.devices),
                         ),
                       ),
-
                       const SizedBox(height: 12),
-
                       TextField(
                         controller: brandController,
                         decoration: const InputDecoration(
@@ -421,9 +456,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                           prefixIcon: Icon(Icons.business),
                         ),
                       ),
-
                       const SizedBox(height: 12),
-
                       TextField(
                         controller: serialController,
                         decoration: const InputDecoration(
@@ -431,9 +464,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                           prefixIcon: Icon(Icons.numbers),
                         ),
                       ),
-
                       const SizedBox(height: 12),
-
                       TextField(
                         controller: providerController,
                         decoration: const InputDecoration(
@@ -441,9 +472,35 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                           prefixIcon: Icon(Icons.store),
                         ),
                       ),
-
                       const SizedBox(height: 12),
-
+                      DropdownButtonFormField<String>(
+                        value:
+                            categories.contains(category) ? category : 'Other',
+                        decoration:
+                            const InputDecoration(labelText: 'Category'),
+                        items: categories
+                            .map((value) => DropdownMenuItem(
+                                  value: value,
+                                  child: Text(value),
+                                ))
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() => category = value);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: priceController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Purchase Price (Rs.)',
+                          prefixIcon: Icon(Icons.currency_rupee),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: notesController,
                         maxLines: 3,
@@ -452,9 +509,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                           prefixIcon: Icon(Icons.notes),
                         ),
                       ),
-
                       const SizedBox(height: 15),
-
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.calendar_month),
@@ -475,38 +530,79 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                           }
                         },
                       ),
-
-                      ListTile(
+                      CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.event),
-                        title: const Text('Expiry Date'),
-                        subtitle: Text(formatDate(expiryDate)),
-                        onTap: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: expiryDate,
-                            firstDate: DateTime(2000),
-                            lastDate: DateTime(2100),
+                        title: const Text('Lifetime Warranty'),
+                        value: lifetime,
+                        activeColor: primaryColor,
+                        onChanged: (value) =>
+                            setDialogState(() => lifetime = value ?? false),
+                      ),
+                      if (!lifetime)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.event),
+                          title: const Text('Expiry Date'),
+                          subtitle: Text(formatDate(expiryDate)),
+                          onTap: () async {
+                            final date = await showDatePicker(
+                              context: context,
+                              initialDate: expiryDate,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (date != null) {
+                              setDialogState(() => expiryDate = date);
+                            }
+                          },
+                        ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final result = await FilePicker.pickFiles(
+                            type: FileType.custom,
+                            allowedExtensions: const [
+                              'pdf',
+                              'jpg',
+                              'jpeg',
+                              'png'
+                            ],
                           );
-
-                          if (date != null) {
-                            setDialogState(() {
-                              expiryDate = date;
-                            });
+                          if (result.isEmpty) return;
+                          final file = result.first;
+                          final bytes = await file.readAsBytes();
+                          try {
+                            final uid = FirebaseAuth.instance.currentUser!.uid;
+                            final safeName = file.name
+                                .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+                            final ref = FirebaseStorage.instance.ref(
+                              'users/$uid/warranties/${DateTime.now().millisecondsSinceEpoch}_$safeName',
+                            );
+                            final task = await ref.putData(bytes);
+                            fileUrl = await task.ref.getDownloadURL();
+                            setDialogState(() => fileName = file.name);
+                          } catch (error) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                    content: Text('Upload failed: $error')),
+                              );
+                            }
                           }
                         },
+                        icon: const Icon(Icons.upload_file),
+                        label: const Text('Upload PDF or Image'),
                       ),
+                      if (fileName.isNotEmpty) Text('Attached: $fileName'),
                     ],
                   ),
                 ),
               ),
-
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
                   child: const Text('Cancel'),
                 ),
-
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryColor,
@@ -525,7 +621,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                       return;
                     }
 
-                    if (expiryDate.isBefore(purchaseDate)) {
+                    if (!lifetime && expiryDate.isBefore(purchaseDate)) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
@@ -542,6 +638,11 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                       'serialNumber': serialController.text.trim(),
                       'provider': providerController.text.trim(),
                       'notes': notesController.text.trim(),
+                      'category': category,
+                      'price': priceController.text.trim(),
+                      'lifetime': lifetime,
+                      'fileName': fileName,
+                      'fileUrl': fileUrl,
                       'purchaseDate': Timestamp.fromDate(purchaseDate),
                       'expiryDate': Timestamp.fromDate(expiryDate),
                       'updatedAt': FieldValue.serverTimestamp(),
@@ -594,6 +695,36 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
     serialController.dispose();
     providerController.dispose();
     notesController.dispose();
+    priceController.dispose();
+  }
+
+  void showQRCode(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Warranty QR Code'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            QrImageView(
+              data: 'SmartSpent-Warranty-${doc.id}',
+              version: QrVersions.auto,
+              size: 200,
+            ),
+            const SizedBox(height: 12),
+            Text(data['productName'] ?? 'Warranty'),
+            Text('ID: ${doc.id}'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -610,14 +741,6 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-
-      appBar: AppBar(
-        title: const Text(
-          'Warranties',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showWarrantyForm(),
         backgroundColor: primaryColor,
@@ -625,12 +748,8 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
         icon: const Icon(Icons.add),
         label: const Text('Add Warranty'),
       ),
-
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: warrantyRef
-            .orderBy('createdAt', descending: true)
-            .snapshots(),
-
+        stream: warrantyRef.orderBy('createdAt', descending: true).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -655,23 +774,32 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
           final all = snapshot.data?.docs ?? [];
           _scheduleWarrantyNotificationSync(all);
 
-          final active = all.where(
-            (doc) => warrantyStatus(
-              parseDate(doc.data()['expiryDate']),
-            ) == 'Active',
-          ).length;
+          final active = all.where((doc) {
+            final item = doc.data();
+            return warrantyStatus(
+                  parseDate(item['expiryDate']),
+                  lifetime: item['lifetime'] == true,
+                ) ==
+                'Active';
+          }).length;
 
-          final expiring = all.where(
-            (doc) => warrantyStatus(
-              parseDate(doc.data()['expiryDate']),
-            ) == 'Expiring Soon',
-          ).length;
+          final expiring = all.where((doc) {
+            final item = doc.data();
+            return warrantyStatus(
+                  parseDate(item['expiryDate']),
+                  lifetime: item['lifetime'] == true,
+                ) ==
+                'Expiring Soon';
+          }).length;
 
-          final expired = all.where(
-            (doc) => warrantyStatus(
-              parseDate(doc.data()['expiryDate']),
-            ) == 'Expired',
-          ).length;
+          final expired = all.where((doc) {
+            final item = doc.data();
+            return warrantyStatus(
+                  parseDate(item['expiryDate']),
+                  lifetime: item['lifetime'] == true,
+                ) ==
+                'Expired';
+          }).length;
 
           final query = searchController.text.toLowerCase();
 
@@ -680,10 +808,10 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
 
             final status = warrantyStatus(
               parseDate(item['expiryDate']),
+              lifetime: item['lifetime'] == true,
             );
 
-            final matchesSearch =
-                (item['productName'] ?? '')
+            final matchesSearch = (item['productName'] ?? '')
                     .toString()
                     .toLowerCase()
                     .contains(query) ||
@@ -697,10 +825,12 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                     .contains(query);
 
             final matchesFilter =
-                selectedFilter == 'All' ||
-                selectedFilter == status;
+                selectedFilter == 'All' || selectedFilter == status;
 
-            return matchesSearch && matchesFilter;
+            final matchesCategory = selectedCategory == 'All Categories' ||
+                (item['category'] ?? 'Electronics') == selectedCategory;
+
+            return matchesSearch && matchesFilter && matchesCategory;
           }).toList();
 
           return SingleChildScrollView(
@@ -712,9 +842,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                   'Track and manage your product warranties',
                   style: theme.textTheme.bodyMedium,
                 ),
-
                 const SizedBox(height: 22),
-
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
@@ -724,7 +852,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                   childAspectRatio: 1.65,
                   children: [
                     summaryCard(
-                      'Total Items',
+                      'Total Warranties',
                       all.length,
                       Icons.verified_user_outlined,
                       primaryColor,
@@ -749,9 +877,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 25),
-
                 TextField(
                   controller: searchController,
                   onChanged: (_) => setState(() {}),
@@ -766,48 +892,77 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 14),
-
-                DropdownButtonFormField<String>(
-                  initialValue: selectedFilter,
-                  decoration: InputDecoration(
-                    labelText: 'Filter Status',
-                    filled: true,
-                    fillColor: theme.cardColor,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'All',
-                      child: Text('All Warranties'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Active',
-                      child: Text('Active'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Expiring Soon',
-                      child: Text('Expiring Soon'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Expired',
-                      child: Text('Expired'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        selectedFilter = value;
-                      });
-                    }
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final filterWidth = width > 620 ? (width - 12) / 2 : width;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        SizedBox(
+                          width: filterWidth,
+                          child: DropdownButtonFormField<String>(
+                            value: selectedCategory,
+                            decoration: InputDecoration(
+                              labelText: 'Filter Category',
+                              filled: true,
+                              fillColor: theme.cardColor,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                            ),
+                            items: ['All Categories', ...categories]
+                                .map((value) => DropdownMenuItem(
+                                      value: value,
+                                      child: Text(value),
+                                    ))
+                                .toList(),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => selectedCategory = value);
+                              }
+                            },
+                          ),
+                        ),
+                        SizedBox(
+                          width: filterWidth,
+                          child: DropdownButtonFormField<String>(
+                            value: selectedFilter,
+                            decoration: InputDecoration(
+                              labelText: 'Filter Status',
+                              filled: true,
+                              fillColor: theme.cardColor,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                  value: 'All', child: Text('All Warranties')),
+                              DropdownMenuItem(
+                                  value: 'Active', child: Text('Active')),
+                              DropdownMenuItem(
+                                  value: 'Expiring Soon',
+                                  child: Text('Expiring Soon')),
+                              DropdownMenuItem(
+                                  value: 'Expired', child: Text('Expired')),
+                              DropdownMenuItem(
+                                  value: 'Lifetime', child: Text('Lifetime')),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => selectedFilter = value);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    );
                   },
                 ),
-
                 const SizedBox(height: 25),
-
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -822,9 +977,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                     Text('${filtered.length} items'),
                   ],
                 ),
-
                 const SizedBox(height: 15),
-
                 if (filtered.isEmpty)
                   Center(
                     child: Padding(
@@ -847,9 +1000,7 @@ class _WarrantiesTabState extends State<WarrantiesTab> {
                       ),
                     ),
                   ),
-
                 ...filtered.map(warrantyCard),
-
                 const SizedBox(height: 80),
               ],
             ),

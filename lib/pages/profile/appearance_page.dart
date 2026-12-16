@@ -57,7 +57,6 @@ class AppearancePage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 15),
-
                   Row(
                     children: [
                       Expanded(
@@ -87,9 +86,7 @@ class AppearancePage extends StatelessWidget {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 25),
-
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -116,9 +113,7 @@ class AppearancePage extends StatelessWidget {
                       ],
                     ),
                   ),
-
                   const SizedBox(height: 30),
-
                   SizedBox(
                     width: double.infinity,
                     height: 54,
