@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'tabs/warranties_tab.dart';
 
 // Providers
 import 'providers/bill_provider.dart';
@@ -13,7 +14,6 @@ import 'tabs/dashboard_tab.dart';
 import 'tabs/goals_tab.dart';
 import 'tabs/reports_tab.dart';
 import 'tabs/transactions_tab.dart';
-import 'tabs/warranties_tab.dart';
 // Theme
 import 'theme/app_theme.dart';
 

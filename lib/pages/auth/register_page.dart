@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -24,7 +23,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   bool obscurePassword = true;
   bool obscureConfirmPassword = true;
-  bool agreeToTerms = false;
+  bool agreeTerms = false;
   bool isLoading = false;
   bool isGoogleLoading = false;
 
@@ -43,7 +42,6 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  // Show application messages
   void showMessage(String message) {
     if (!mounted) return;
 
@@ -56,37 +54,227 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  // Create account using Firebase Authentication + Firestore
+  // TERMS & CONDITIONS POPUP
+  void openTerms() {
+    showPolicyDialog(
+      title: 'Terms & Conditions',
+      icon: Icons.description_outlined,
+      content: '''
+Welcome to SmartSpend.
+
+Please read these Terms & Conditions before using the application.
+
+1. Use of Application
+
+SmartSpend is a personal finance and expense tracking application.
+Users can record and manage their income and expenses.
+
+2. User Account
+
+Users are responsible for providing accurate information and
+maintaining the security of their account credentials.
+
+3. Financial Information
+
+SmartSpend helps users track their finances.
+It is not a banking service or professional financial advisory service.
+
+4. Responsible Use
+
+Users agree to use the application responsibly and not attempt
+to misuse or interfere with its services.
+
+5. Account Security
+
+Users should keep their login credentials confidential and
+notify the service provider if they suspect unauthorized access.
+
+6. Agreement
+
+By accepting these terms, you agree to use SmartSpend
+according to these conditions.
+''',
+    );
+  }
+
+  // PRIVACY POLICY POPUP
+  void openPrivacy() {
+    showPolicyDialog(
+      title: 'Privacy Policy',
+      icon: Icons.privacy_tip_outlined,
+      content: '''
+SmartSpend Privacy Policy
+
+This policy explains how SmartSpend may collect, use,
+and store information when you use the application.
+
+1. Information We Collect
+
+Account information such as your name and email address,
+as well as information entered into expense tracking features,
+may be stored to provide app functionality.
+
+2. How Information Is Used
+
+Information may be used to manage your account, provide expense
+tracking features, display financial records, and improve the app.
+
+3. Data Storage
+
+SmartSpend uses Firebase services for account authentication
+and data storage.
+
+4. Data Security
+
+Reasonable measures should be used to protect personal
+information. Users should keep their account credentials secure.
+
+5. User Privacy
+
+Your information should be handled according to the app's
+privacy practices and applicable requirements.
+
+6. Privacy Agreement
+
+By accepting this policy, you acknowledge that your information
+may be processed as described to provide SmartSpend services.
+''',
+    );
+  }
+
+  // COMMON POLICY DIALOG
+  void showPolicyDialog({
+    required String title,
+    required String content,
+    required IconData icon,
+  }) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            constraints: const BoxConstraints(
+              maxHeight: 520,
+            ),
+            child: Column(
+              children: [
+                Container(
+                  height: 55,
+                  width: 55,
+                  decoration: const BoxDecoration(
+                    color: mint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    color: green,
+                    size: 29,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    color: green,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                const Divider(
+                  color: Color(0xFFBBDCC5),
+                ),
+
+                const SizedBox(height: 10),
+
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Text(
+                      content,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.7,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 15),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: green,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    child: const Text(
+                      'Close',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // EMAIL REGISTER
   Future<void> register() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (!agreeToTerms) {
-      showMessage('Please accept the Terms and Conditions.');
+    if (!agreeTerms) {
+      showMessage('Please accept Terms & Conditions first.');
       return;
     }
 
-    setState(() => isLoading = true);
+    setState(() {
+      isLoading = true;
+    });
 
     try {
-      final credential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(
+      final credential =
+          await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: emailController.text.trim(),
         password: passwordController.text.trim(),
       );
 
       final user = credential.user;
+
       if (user == null) {
-        showMessage('Account creation failed. Please try again.');
+        showMessage('Account creation failed.');
         return;
       }
 
       final fullName = nameController.text.trim();
 
-      // Save name to Firebase Authentication profile
       await user.updateDisplayName(fullName);
-      await user.reload();
 
-      // Save user profile details to Firestore
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -98,6 +286,8 @@ class _RegisterPageState extends State<RegisterPage> {
         'dob': '',
         'gender': '',
         'photoURL': user.photoURL ?? '',
+        'termsAccepted': true,
+        'privacyPolicyAccepted': true,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -112,39 +302,48 @@ class _RegisterPageState extends State<RegisterPage> {
         (route) => false,
       );
     } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-
       String message;
 
       switch (e.code) {
         case 'email-already-in-use':
           message = 'This email is already registered.';
           break;
+
         case 'weak-password':
           message = 'Please choose a stronger password.';
           break;
+
         case 'invalid-email':
-          message = 'Please enter a valid email address.';
+          message = 'Invalid email address.';
           break;
+
         default:
           message = e.message ?? 'Registration failed.';
       }
 
       showMessage(message);
     } catch (e) {
-      if (!mounted) return;
-      showMessage('Something went wrong. Please try again.');
-      debugPrint('Registration / Firestore error: $e');
+      showMessage('Something went wrong.');
+      debugPrint('Register error: $e');
     } finally {
       if (mounted) {
-        setState(() => isLoading = false);
+        setState(() {
+          isLoading = false;
+        });
       }
     }
   }
 
-  // Google sign up for Web and Chrome + save profile to Firestore
+  // GOOGLE REGISTER
   Future<void> googleSignUp() async {
-    setState(() => isGoogleLoading = true);
+    if (!agreeTerms) {
+      showMessage('Please accept Terms & Conditions first.');
+      return;
+    }
+
+    setState(() {
+      isGoogleLoading = true;
+    });
 
     try {
       final provider = GoogleAuthProvider();
@@ -153,6 +352,7 @@ class _RegisterPageState extends State<RegisterPage> {
           await FirebaseAuth.instance.signInWithPopup(provider);
 
       final user = result.user;
+
       if (user != null) {
         await FirebaseFirestore.instance
             .collection('users')
@@ -165,8 +365,10 @@ class _RegisterPageState extends State<RegisterPage> {
           'dob': '',
           'gender': '',
           'photoURL': user.photoURL ?? '',
-          'updatedAt': FieldValue.serverTimestamp(),
+          'termsAccepted': true,
+          'privacyPolicyAccepted': true,
           'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
 
@@ -180,20 +382,19 @@ class _RegisterPageState extends State<RegisterPage> {
         (route) => false,
       );
     } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      showMessage(e.message ?? 'Google sign-up failed.');
+      showMessage(e.message ?? 'Google signup failed.');
     } catch (e) {
-      if (!mounted) return;
-      showMessage('Google sign-up failed.');
-      debugPrint('Google sign-up / Firestore error: $e');
+      showMessage('Google signup failed.');
+      debugPrint('Google signup error: $e');
     } finally {
       if (mounted) {
-        setState(() => isGoogleLoading = false);
+        setState(() {
+          isGoogleLoading = false;
+        });
       }
     }
   }
 
-  // Input decoration
   InputDecoration inputDecoration({
     required String hint,
     required IconData icon,
@@ -220,9 +421,6 @@ class _RegisterPageState extends State<RegisterPage> {
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(
-          color: Color(0xFFD5EBDD),
-        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
@@ -238,73 +436,48 @@ class _RegisterPageState extends State<RegisterPage> {
           width: 2,
         ),
       ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(
-          color: Colors.red,
-        ),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(
-          color: Colors.red,
-          width: 1.5,
-        ),
-      ),
     );
   }
 
-  // SmartSpend logo: S + mart + pend
   Widget buildLogo() {
-    return Padding(
-      padding: const EdgeInsets.only(
-        top: 20,
-        bottom: 8,
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            CustomPaint(
-              size: const Size(78, 88),
-              painter: CustomSLogoPainter(color: green),
-            ),
-            const SizedBox(width: 2),
-            const Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'mart',
-                  style: TextStyle(
-                    fontSize: 31,
-                    height: 0.95,
-                    fontWeight: FontWeight.w900,
-                    color: green,
-                    letterSpacing: -1.3,
-                  ),
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CustomPaint(
+            size: const Size(78, 88),
+            painter: CustomSLogoPainter(color: green),
+          ),
+          const SizedBox(width: 2),
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'mart',
+                style: TextStyle(
+                  fontSize: 31,
+                  height: 0.95,
+                  fontWeight: FontWeight.w900,
+                  color: green,
                 ),
-                Text(
-                  'pend',
-                  style: TextStyle(
-                    fontSize: 31,
-                    height: 0.95,
-                    fontWeight: FontWeight.w900,
-                    color: green,
-                    letterSpacing: -1.3,
-                  ),
+              ),
+              Text(
+                'pend',
+                style: TextStyle(
+                  fontSize: 31,
+                  height: 0.95,
+                  fontWeight: FontWeight.w900,
+                  color: green,
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  // Field label
   Widget fieldLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -319,7 +492,6 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  // Google icon
   Widget googleIcon() {
     return SvgPicture.string(
       '''
@@ -335,11 +507,6 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  // Navigate to login page
-  void goToLogin() {
-    Navigator.pop(context);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -347,7 +514,6 @@ class _RegisterPageState extends State<RegisterPage> {
       body: SafeArea(
         child: Stack(
           children: [
-            // Top decoration
             Positioned(
               top: -65,
               right: -65,
@@ -360,8 +526,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
             ),
-
-            // Bottom decoration
             Positioned(
               bottom: -80,
               left: -70,
@@ -374,12 +538,8 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
             ),
-
-            // Registration form
             SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 25,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 25),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -387,14 +547,10 @@ class _RegisterPageState extends State<RegisterPage> {
                   children: [
                     const SizedBox(height: 25),
 
-                    // Logo
-                    Center(
-                      child: buildLogo(),
-                    ),
+                    Center(child: buildLogo()),
 
                     const SizedBox(height: 22),
 
-                    // Title
                     const Center(
                       child: Text(
                         'Create Your Account',
@@ -409,7 +565,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 9),
 
-                    // Description
                     const Center(
                       child: Text(
                         'Start your journey towards smarter\n'
@@ -426,18 +581,12 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 25),
 
-                    // Full name
                     fieldLabel('Full Name'),
 
                     TextFormField(
                       controller: nameController,
                       keyboardType: TextInputType.name,
                       textCapitalization: TextCapitalization.words,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
                       decoration: inputDecoration(
                         hint: 'Enter your full name',
                         icon: Icons.person_outline_rounded,
@@ -446,24 +595,17 @@ class _RegisterPageState extends State<RegisterPage> {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter your full name';
                         }
-
                         return null;
                       },
                     ),
 
                     const SizedBox(height: 17),
 
-                    // Email
                     fieldLabel('Email Address'),
 
                     TextFormField(
                       controller: emailController,
                       keyboardType: TextInputType.emailAddress,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
                       decoration: inputDecoration(
                         hint: 'Enter your email address',
                         icon: Icons.email_outlined,
@@ -473,9 +615,8 @@ class _RegisterPageState extends State<RegisterPage> {
                           return 'Please enter your email';
                         }
 
-                        if (!RegExp(
-                          r'^[^@]+@[^@]+\.[^@]+$',
-                        ).hasMatch(value.trim())) {
+                        if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$')
+                            .hasMatch(value.trim())) {
                           return 'Enter a valid email address';
                         }
 
@@ -485,17 +626,11 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 17),
 
-                    // Password
                     fieldLabel('Password'),
 
                     TextFormField(
                       controller: passwordController,
                       obscureText: obscurePassword,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
                       decoration: inputDecoration(
                         hint: 'Create a password',
                         icon: Icons.lock_outline,
@@ -528,17 +663,11 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 17),
 
-                    // Confirm password
                     fieldLabel('Confirm Password'),
 
                     TextFormField(
                       controller: confirmPasswordController,
                       obscureText: obscureConfirmPassword,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
                       decoration: inputDecoration(
                         hint: 'Re-enter your password',
                         icon: Icons.lock_reset_rounded,
@@ -570,54 +699,91 @@ class _RegisterPageState extends State<RegisterPage> {
                       },
                     ),
 
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
 
-                    // Terms and conditions
+                    // CHECKBOX + CLICKABLE POLICY LINKS
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Checkbox(
-                          value: agreeToTerms,
+                          value: agreeTerms,
                           activeColor: green,
-                          side: const BorderSide(
-                            color: green,
-                            width: 1.5,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(5),
-                          ),
                           onChanged: (value) {
                             setState(() {
-                              agreeToTerms = value ?? false;
+                              agreeTerms = value ?? false;
                             });
                           },
                         ),
-                        const Expanded(
-                          child: Text(
-                            'I agree to the Terms & Conditions and Privacy Policy.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Wrap(
+                              children: [
+                                const Text(
+                                  'I agree to the ',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                GestureDetector(
+                                  onTap: openTerms,
+                                  child: const Text(
+                                    'Terms & Conditions',
+                                    style: TextStyle(
+                                      color: green,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                ),
+                                const Text(
+                                  ' and ',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                GestureDetector(
+                                  onTap: openPrivacy,
+                                  child: const Text(
+                                    'Privacy Policy',
+                                    style: TextStyle(
+                                      color: green,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                ),
+                                const Text(
+                                  '.',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
-                    // Create account button
+                    // SIGN UP BUTTON
                     SizedBox(
                       width: double.infinity,
                       height: 56,
                       child: ElevatedButton(
-                        onPressed: isLoading ? null : register,
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                if (!agreeTerms) {
+                                  showMessage(
+                                    'Please accept Terms & Conditions.',
+                                  );
+                                  return;
+                                }
+
+                                register();
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: green,
                           foregroundColor: Colors.white,
-                          elevation: 3,
-                          shadowColor: green.withValues(alpha: 0.2),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -637,10 +803,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                     ),
                                   ),
                                   SizedBox(width: 25),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 26,
-                                  ),
+                                  Icon(Icons.arrow_forward_rounded),
                                 ],
                               ),
                       ),
@@ -648,43 +811,42 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 18),
 
-                    // OR divider
                     const Row(
                       children: [
-                        Expanded(
-                          child: Divider(
-                            color: Color(0xFFBBDCC5),
-                            thickness: 1.2,
-                          ),
-                        ),
+                        Expanded(child: Divider()),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: 15),
                           child: Text(
                             'OR',
                             style: TextStyle(
                               color: Colors.grey,
-                              fontSize: 13,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
-                        Expanded(
-                          child: Divider(
-                            color: Color(0xFFBBDCC5),
-                            thickness: 1.2,
-                          ),
-                        ),
+                        Expanded(child: Divider()),
                       ],
                     ),
 
                     const SizedBox(height: 18),
 
-                    // Google sign up
+                    // GOOGLE SIGNUP
                     SizedBox(
                       width: double.infinity,
                       height: 54,
                       child: OutlinedButton(
-                        onPressed: isGoogleLoading ? null : googleSignUp,
+                        onPressed: isGoogleLoading
+                            ? null
+                            : () {
+                                if (!agreeTerms) {
+                                  showMessage(
+                                    'Please accept Terms & Conditions.',
+                                  );
+                                  return;
+                                }
+
+                                googleSignUp();
+                              },
                         style: OutlinedButton.styleFrom(
                           backgroundColor: mint,
                           foregroundColor: darkGreen,
@@ -720,7 +882,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 14),
 
-                    // Already have an account
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -735,7 +896,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                         ),
                         TextButton(
-                          onPressed: goToLogin,
+                          onPressed: () => Navigator.pop(context),
                           child: const Text(
                             'Log In',
                             style: TextStyle(
@@ -748,7 +909,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       ],
                     ),
 
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                   ],
                 ),
               ),
