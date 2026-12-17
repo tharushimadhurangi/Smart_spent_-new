@@ -23,6 +23,11 @@ class _RegisterPageState extends State<RegisterPage> {
 
   bool obscurePassword = true;
   bool obscureConfirmPassword = true;
+  bool hasMinLength = false;
+  bool hasUppercase = false;
+  bool hasLowercase = false;
+  bool hasNumber = false;
+  bool hasSpecialChar = false;
   bool agreeTerms = false;
   bool isLoading = false;
   bool isGoogleLoading = false;
@@ -241,6 +246,63 @@ may be processed as described to provide SmartSpend services.
           ),
         );
       },
+    );
+  }
+
+  // LIVE PASSWORD REQUIREMENTS CHECK
+  void validatePasswordRequirements(String value) {
+    setState(() {
+      hasMinLength = value.length >= 8;
+      hasUppercase = RegExp(r'[A-Z]').hasMatch(value);
+      hasLowercase = RegExp(r'[a-z]').hasMatch(value);
+      hasNumber = RegExp(r'[0-9]').hasMatch(value);
+      hasSpecialChar = RegExp(r'[^A-Za-z0-9]').hasMatch(value);
+    });
+  }
+
+  // PASSWORD FORM VALIDATOR
+  String? passwordValidator(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Please enter a password';
+    }
+    if (value.length < 8) {
+      return 'Password must be at least 8 characters';
+    }
+    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+      return 'Include at least one uppercase letter';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(value)) {
+      return 'Include at least one lowercase letter';
+    }
+    if (!RegExp(r'[0-9]').hasMatch(value)) {
+      return 'Include at least one number';
+    }
+    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(value)) {
+      return 'Include at least one special character';
+    }
+    return null;
+  }
+
+  // PASSWORD CHECKLIST ROW
+  Widget passwordRequirement(String label, bool isValid) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isValid ? Icons.check_circle_rounded : Icons.circle_outlined,
+          size: 13,
+          color: isValid ? green : const Color(0xFF9AA59D),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isValid ? FontWeight.w700 : FontWeight.w500,
+            color: isValid ? darkGreen : const Color(0xFF7B877F),
+          ),
+        ),
+      ],
     );
   }
 
@@ -631,8 +693,9 @@ may be processed as described to provide SmartSpend services.
                     TextFormField(
                       controller: passwordController,
                       obscureText: obscurePassword,
+                      onChanged: validatePasswordRequirements,
                       decoration: inputDecoration(
-                        hint: 'Create a password',
+                        hint: 'Create a strong password',
                         icon: Icons.lock_outline,
                         suffix: IconButton(
                           onPressed: () {
@@ -648,17 +711,25 @@ may be processed as described to provide SmartSpend services.
                           ),
                         ),
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter a password';
-                        }
+                      validator: passwordValidator,
+                    ),
 
-                        if (value.length < 6) {
-                          return 'Password must be at least 6 characters';
-                        }
+                    const SizedBox(height: 10),
 
-                        return null;
-                      },
+                    // COMPACT INLINE PASSWORD REQUIREMENTS (NO BOX)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, left: 2, right: 2),
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 7,
+                        children: [
+                          passwordRequirement('8+ characters', hasMinLength),
+                          passwordRequirement('Uppercase (A-Z)', hasUppercase),
+                          passwordRequirement('Lowercase (a-z)', hasLowercase),
+                          passwordRequirement('Number (0-9)', hasNumber),
+                          passwordRequirement('Special character', hasSpecialChar),
+                        ],
+                      ),
                     ),
 
                     const SizedBox(height: 17),

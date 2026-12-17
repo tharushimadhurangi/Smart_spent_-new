@@ -12,7 +12,7 @@ import 'providers/goal_provider.dart';
 
 // Screens
 import 'pages/onboarding/splash_screen.dart';
-import 'screens/reports_screen.dart';
+import 'screens/reports_screen.dart' as report_page;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +52,7 @@ class SmartSpentApp extends StatelessWidget {
             themeMode: currentMode,
             home: const SplashScreen(),
             routes: {
-              '/reports': (context) => const ReportsScreen(),
+              '/reports': (_) => report_page.ReportsScreen(),
             },
           );
         },

@@ -1,4 +1,4 @@
-name: smart_spent_new
+﻿name: smart_spent_new
 description: A Flutter expense management application
 publish_to: 'none'
 
@@ -37,11 +37,12 @@ dependencies:
   cross_file: ^0.3.5+5
   image_picker: ^1.2.4
   firebase_storage: ^14.1.0
+  file_picker: ^13.6.3
+  qr_flutter: ^4.1.0
   google_sign_in: ^7.2.0
   file_saver: 0.4.0
   cloud_functions: ^7.1.0
   url_launcher: ^6.3.3
-  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:
